@@ -1,0 +1,28 @@
+# Python / uv
+__pycache__/
+*.py[cod]
+.venv/
+api/.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Secrets — never commit these
+.env
+.env.*
+!.env.example
+
+# Node / Next.js (web has its own .gitignore too)
+node_modules/
+web/.next/
+web/out/
+
+# OS / editor
+.DS_Store
+*.swp
+.idea/
+.vscode/
+
+# Local data
+*.sqlite3
+/storage/

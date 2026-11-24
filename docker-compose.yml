@@ -1,0 +1,27 @@
+# Local development database: Postgres 16 with the pgvector extension
+# pre-installed. One command — `docker compose up -d` — gives everyone who
+# clones the repo an identical database.
+#
+# The `pgvector/pgvector` image is stock Postgres with the `vector` extension
+# available; the first Alembic migration (0001) actually enables it.
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: radar-db
+    environment:
+      POSTGRES_USER: radar
+      POSTGRES_PASSWORD: radar
+      POSTGRES_DB: radar
+    ports:
+      - "5432:5432"
+    volumes:
+      - radar-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U radar -d radar"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  radar-db-data:
