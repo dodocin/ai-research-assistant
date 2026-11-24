@@ -20,14 +20,19 @@ from sqlalchemy.orm import Session
 from radar.config import settings
 from radar.db.models import Document
 from radar.db.session import get_session
+from radar.embed import Embedder, get_embedder
+from radar.index.service import ensure_document_indexed, index_document
 from radar.ingest.service import ingest_pdf
-from radar.schemas import DocumentDetail, DocumentOut
+from radar.schemas import DocumentDetail, DocumentOut, IndexOut, SearchHitOut
+from radar.search.service import search_document
 
 app = FastAPI(title=settings.app_name, version="0.1.0")
 
 # A reusable typed dependency: "inject a database session." The Annotated form
 # keeps the Depends() out of the default argument (cleaner, and lint-friendly).
 SessionDep = Annotated[Session, Depends(get_session)]
+# The embedder is injected the same way, so tests can swap in a fake one.
+EmbedderDep = Annotated[Embedder, Depends(get_embedder)]
 
 
 class Health(BaseModel):
@@ -85,3 +90,45 @@ def get_document(
     if document is None:
         raise HTTPException(status_code=404, detail="Document not found.")
     return document
+
+
+@app.post("/documents/{document_id}/index", response_model=IndexOut)
+def index_document_endpoint(
+    document_id: int,
+    session: SessionDep,
+    embedder: EmbedderDep,
+    replace: bool = False,
+) -> IndexOut:
+    """Build (or rebuild, with ``replace=true``) the document's search index."""
+    document = session.get(Document, document_id)
+    if document is None:
+        raise HTTPException(status_code=404, detail="Document not found.")
+    result = index_document(session, document, embedder, replace=replace)
+    return IndexOut(
+        document_id=result.document_id,
+        chunk_count=result.chunk_count,
+        created=result.created,
+    )
+
+
+@app.get("/documents/{document_id}/search", response_model=list[SearchHitOut])
+def search_endpoint(
+    document_id: int,
+    q: str,
+    session: SessionDep,
+    embedder: EmbedderDep,
+    k: int | None = None,
+) -> list[SearchHitOut]:
+    """Return the passages of a document closest in meaning to ``q``.
+
+    The document is indexed on demand the first time it's searched.
+    """
+    document = session.get(Document, document_id)
+    if document is None:
+        raise HTTPException(status_code=404, detail="Document not found.")
+    if not q.strip():
+        raise HTTPException(status_code=400, detail="Query 'q' must not be empty.")
+
+    ensure_document_indexed(session, document, embedder)
+    hits = search_document(session, document_id, q, embedder, k=k or settings.search_default_k)
+    return [SearchHitOut.model_validate(hit) for hit in hits]

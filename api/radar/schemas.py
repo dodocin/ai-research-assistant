@@ -35,3 +35,23 @@ class DocumentDetail(DocumentOut):
     """A document together with the full text of each of its pages."""
 
     pages: list[PageOut]
+
+
+class SearchHitOut(BaseModel):
+    """One passage returned by search, with its page and relevance score."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    chunk_id: int
+    page_number: int
+    chunk_index: int
+    text: str
+    score: float  # cosine similarity; higher means closer in meaning
+
+
+class IndexOut(BaseModel):
+    """Result of (re)building a document's search index."""
+
+    document_id: int
+    chunk_count: int
+    created: bool  # False when it was already indexed and left untouched

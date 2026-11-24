@@ -4,7 +4,7 @@ A personal reading desk for AI news and research. It pulls in new lab posts and
 papers on its own, takes any PDF or link you drop in, and lets you read each one
 with a chat beside it **that answers only from that document and cites the page.**
 
-> Status: **M1 — one PDF in.** Building in public, milestone by milestone.
+> Status: **M2 — search that finds the right page.** Building in public, milestone by milestone.
 
 ## Why
 
@@ -73,6 +73,12 @@ uv run alembic upgrade head          # enables pgvector; runs migrations
 uv run uvicorn radar.main:app --reload   # http://localhost:8000  (GET /health)
 uv run pytest
 
+# Ingest a PDF, build its search index, then search it (M2)
+uv run radar ingest path/to/paper.pdf
+uv run radar index 1                  # chunk + embed (first run downloads the model)
+uv run radar search 1 "your question"
+uv run radar search-eval             # scores recall@5 against evals/search_questions.yaml
+
 # 3. Frontend
 cd ../web
 npm install
@@ -86,8 +92,8 @@ Copy `.env.example` to `.env` for configuration. Secrets stay out of the repo.
 Built in milestones, each with a checkpoint and something to post:
 
 - **M0** — repo and skeleton ✓
-- **M1** — one PDF in (documents/pages tables, upload, PyMuPDF extraction) · *(current)*
-- **M2** — search that finds the right page (chunking, embeddings, vector search)
+- **M1** — one PDF in (documents/pages tables, upload, PyMuPDF extraction) ✓
+- **M2** — search that finds the right page (chunking, embeddings, vector search) · *(current)*
 - **M3** — chat with citations (grounded answers, SSE streaming, traces, evals)
 - **M4** — the reader (public v0.1): library + PDF/chat reader
 - **M5** — automatic ingestion (RSS, arXiv, dedup, tagging, filters)

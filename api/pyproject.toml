@@ -17,6 +17,8 @@ dependencies = [
     "pymupdf>=1.24",
     "python-multipart>=0.0.12",
     "httpx>=0.27",
+    "fastembed>=0.4",
+    "pyyaml>=6.0",
 ]
 
 [project.scripts]
@@ -28,6 +30,7 @@ dev = [
     "mypy>=1.13",
     "pytest>=8.3",
     "httpx>=0.27",
+    "types-pyyaml>=6.0",
 ]
 
 [build-system]
@@ -58,6 +61,12 @@ ignore_missing_imports = true
 # untyped (Any) rather than tripping strict's disallow-untyped-calls.
 [[tool.mypy.overrides]]
 module = ["pymupdf", "pymupdf.*"]
+ignore_missing_imports = true
+follow_imports = "skip"
+
+# fastembed ships no type information.
+[[tool.mypy.overrides]]
+module = ["fastembed", "fastembed.*"]
 ignore_missing_imports = true
 follow_imports = "skip"
 

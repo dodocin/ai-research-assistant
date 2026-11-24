@@ -1,0 +1,120 @@
+# Golden question set for the M2 search eval.
+#
+# Each question names the document it's about (matched by a substring of the
+# document title) and the page number(s) that genuinely answer it. "Genuinely"
+# means a human read that page and confirmed the answer is there — NOT that the
+# search engine returned it. The eval checks whether retrieval puts one of those
+# pages in the top-k.
+#
+# These are *content* questions (answered by a specific passage), not metadata
+# questions like "who wrote this" — those belong to structured columns
+# (authors, published_date), not vector search.
+#
+# Checkpoint (M2): the right page is in the top 5 for at least 16 of 20.
+#
+# Format:
+#   - id / doc (title substring) / question / answer_pages (1-based)
+
+questions:
+  # ---- Working with AI (29 pages) --------------------------------------
+  - id: wai-01
+    doc: "Working with AI"
+    question: "How many interviews did the researchers conduct, and with how many companies?"
+    answer_pages: [2, 4]
+
+  - id: wai-02
+    doc: "Working with AI"
+    question: "What kind of work are AI agents most often used for?"
+    answer_pages: [5]
+
+  - id: wai-03
+    doc: "Working with AI"
+    question: "How did the law firm's mailroom handle incoming mail before AI?"
+    answer_pages: [3]
+
+  - id: wai-04
+    doc: "Working with AI"
+    question: "How are some companies adding capacity instead of hiring more employees?"
+    answer_pages: [10]
+
+  - id: wai-05
+    doc: "Working with AI"
+    question: "What were the main bottlenecks companies faced in getting value from AI?"
+    answer_pages: [16, 17]
+
+  - id: wai-06
+    doc: "Working with AI"
+    question: "What risks does top-down automation create for the workers affected?"
+    answer_pages: [25]
+
+  - id: wai-07
+    doc: "Working with AI"
+    question: "How did AI speed up an audit that used to take accountants 80 hours?"
+    answer_pages: [14]
+
+  # ---- Attention Is All You Need (15 pages) ----------------------------
+  - id: attn-01
+    doc: "Attention Is All You Need"
+    question: "How many identical layers make up the encoder stack?"
+    answer_pages: [3]
+
+  - id: attn-02
+    doc: "Attention Is All You Need"
+    question: "How is scaled dot-product attention computed?"
+    answer_pages: [4]
+
+  - id: attn-03
+    doc: "Attention Is All You Need"
+    question: "Why does using multiple attention heads help compared to a single head?"
+    answer_pages: [5]
+
+  - id: attn-04
+    doc: "Attention Is All You Need"
+    question: "How does the model represent the order of tokens in a sequence?"
+    answer_pages: [6]
+
+  - id: attn-05
+    doc: "Attention Is All You Need"
+    question: "How does self-attention compare to recurrent layers in computational complexity?"
+    answer_pages: [6]
+
+  - id: attn-06
+    doc: "Attention Is All You Need"
+    question: "What translation quality did the Transformer achieve on English-to-German?"
+    answer_pages: [8]
+
+  - id: attn-07
+    doc: "Attention Is All You Need"
+    question: "What task besides machine translation did the authors test the Transformer on?"
+    answer_pages: [10]
+
+  # ---- Effective context engineering for AI agents (12 pages) ----------
+  - id: ctx-01
+    doc: "context engineering"
+    question: "What is context rot?"
+    answer_pages: [3]
+
+  - id: ctx-02
+    doc: "context engineering"
+    question: "How does context engineering differ from prompt engineering?"
+    answer_pages: [1, 2]
+
+  - id: ctx-03
+    doc: "context engineering"
+    question: "What does it mean for a system prompt to be at the right altitude?"
+    answer_pages: [4]
+
+  - id: ctx-04
+    doc: "context engineering"
+    question: "What is compaction and when is it used?"
+    answer_pages: [8]
+
+  - id: ctx-05
+    doc: "context engineering"
+    question: "What simple definition of an agent does the post settle on?"
+    answer_pages: [6]
+
+  - id: ctx-06
+    doc: "context engineering"
+    question: "When is note-taking a better strategy than compaction?"
+    answer_pages: [10]

@@ -12,6 +12,7 @@ Later milestones add ``chunks``/embeddings (M2) and ``traces`` (M3).
 
 from datetime import date, datetime
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     DateTime,
     ForeignKey,
@@ -24,6 +25,12 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from radar.db.base import Base
+
+# The embedding size the ``chunks.embedding`` column is fixed to. bge-small-en
+# emits 384 numbers per vector. Changing model to one with a different size is a
+# migration, not just a config flip — which is why each chunk also records the
+# model and dimension that produced it (see ``Chunk``).
+EMBEDDING_DIMENSION = 384
 
 
 class Document(Base):
@@ -49,6 +56,11 @@ class Document(Base):
         cascade="all, delete-orphan",
         order_by="Page.page_number",
     )
+    chunks: Mapped[list["Chunk"]] = relationship(
+        back_populates="document",
+        cascade="all, delete-orphan",
+        order_by="Chunk.chunk_index",
+    )
 
 
 class Page(Base):
@@ -65,3 +77,31 @@ class Page(Base):
     text: Mapped[str] = mapped_column(Text)
 
     document: Mapped["Document"] = relationship(back_populates="pages")
+
+
+class Chunk(Base):
+    """A passage cut from a page, with its embedding for vector search (M2).
+
+    ``model_name`` and ``dimension`` travel with every row on purpose: vectors
+    from different models are not comparable, so a later model switch means
+    re-embedding — and recording what produced each vector turns that switch
+    into one clean command instead of detective work.
+    """
+
+    __tablename__ = "chunks"
+    __table_args__ = (
+        UniqueConstraint("document_id", "chunk_index", name="uq_chunks_document_index"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    document_id: Mapped[int] = mapped_column(
+        ForeignKey("documents.id", ondelete="CASCADE"), index=True
+    )
+    page_number: Mapped[int] = mapped_column(Integer)  # which page it came from
+    chunk_index: Mapped[int] = mapped_column(Integer)  # 0-based order within the document
+    text: Mapped[str] = mapped_column(Text)
+    embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_DIMENSION))
+    model_name: Mapped[str] = mapped_column(String(128))
+    dimension: Mapped[int] = mapped_column(Integer)
+
+    document: Mapped["Document"] = relationship(back_populates="chunks")

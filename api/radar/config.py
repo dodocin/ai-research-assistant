@@ -23,6 +23,20 @@ class Settings(BaseSettings):
     # Local default; in production this becomes a Cloud Storage bucket (M7).
     storage_dir: Path = Path("storage")
 
+    # Embeddings (M2). 'local' = fastembed ONNX model, no API key, offline.
+    # 'fake' = deterministic stand-in used in tests. Hosted providers (Voyage,
+    # Gemini) slot in here behind the same Embedder interface.
+    embedding_provider: str = "local"
+    embedding_model: str = "BAAI/bge-small-en-v1.5"
+    embedding_cache_size: int = 4096  # entries in the LRU embedding cache
+
+    # Chunking (M2): passage size and overlap, in characters.
+    chunk_max_chars: int = 1000
+    chunk_overlap_chars: int = 200
+
+    # Search (M2): how many passages a search returns by default.
+    search_default_k: int = 5
+
     # App metadata
     app_name: str = "AI Research Radar"
     environment: str = "local"

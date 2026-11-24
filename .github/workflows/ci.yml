@@ -17,6 +17,22 @@ jobs:
     defaults:
       run:
         working-directory: api
+    # Postgres + pgvector, so the vector search tests run for real (not skipped).
+    # Matches the default database_url (radar/radar@localhost:5432/radar).
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: radar
+          POSTGRES_PASSWORD: radar
+          POSTGRES_DB: radar
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@v4
 
