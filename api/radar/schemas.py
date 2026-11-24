@@ -55,3 +55,29 @@ class IndexOut(BaseModel):
     document_id: int
     chunk_count: int
     created: bool  # False when it was already indexed and left untouched
+
+
+class ChatRequest(BaseModel):
+    """The body of a grounded-chat request."""
+
+    question: str
+
+
+class ChatCitationOut(BaseModel):
+    page_number: int
+    chunk_id: int
+    quoted_text: str
+
+
+class ChatAnswerOut(BaseModel):
+    """A grounded answer plus its citations and what the call cost."""
+
+    answer: str
+    declined: bool  # True when the answer isn't in the document
+    citations: list[ChatCitationOut]
+    model: str
+    input_tokens: int
+    output_tokens: int
+    cost_usd: float
+    latency_ms: int
+    trace_id: int

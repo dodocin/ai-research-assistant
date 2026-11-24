@@ -118,6 +118,39 @@ def search(
         typer.echo(f"{rank}. p.{hit.page_number}  score={hit.score:.3f}  {preview}")
 
 
+@app.command()
+def chat(
+    document_id: int,
+    question: str,
+    k: int = typer.Option(6, help="How many passages to ground the answer in."),
+) -> None:
+    """Ask a grounded question about a document (needs ANTHROPIC_API_KEY)."""
+    from radar.chat.service import answer_question
+    from radar.db.models import Document
+    from radar.db.session import SessionLocal
+    from radar.embed import get_embedder
+    from radar.llm import get_chat_model
+
+    embedder = get_embedder()
+    chat_model = get_chat_model()
+    with SessionLocal() as session:
+        document = session.get(Document, document_id)
+        if document is None:
+            raise typer.BadParameter(f"No document #{document_id}")
+        result = answer_question(session, document, question, embedder, chat_model, k=k)
+
+    answer = result.answer
+    typer.echo(f"\n{answer.text}\n")
+    if answer.citations:
+        typer.echo("Citations:")
+        for c in answer.citations:
+            typer.echo(f"  p.{c.page_number}: “{' '.join(c.quoted_text.split())[:90]}”")
+    typer.echo(
+        f"\n[{answer.model_name}] {answer.usage.input_tokens}+{answer.usage.output_tokens} tok "
+        f"· ${answer.cost_usd:.4f} · {answer.latency_ms} ms · trace #{result.trace_id}"
+    )
+
+
 @app.command(name="search-eval")
 def search_eval(
     k: int = typer.Option(5, help="Top-k results the right page must appear in."),
@@ -139,6 +172,32 @@ def search_eval(
         typer.echo(f"\nBelow checkpoint: {report.passed} < {threshold}.")
         raise typer.Exit(code=1)
     typer.echo(f"\nCheckpoint met: {report.passed} ≥ {threshold}. ✓")
+
+
+@app.command(name="chat-eval")
+def chat_eval(
+    path: Annotated[Path | None, typer.Option(help="Golden-set YAML (defaults to evals/).")] = None,
+    min_accuracy: float = typer.Option(0.9, help="Minimum citation accuracy to pass."),
+    min_declines: int = typer.Option(4, help="Minimum correct declines (of 5) to pass."),
+) -> None:
+    """Run the M3 chat eval: citation accuracy, decline rate, and cost/question."""
+    from radar.db.session import SessionLocal
+    from radar.embed import get_embedder
+    from radar.eval.chat_eval import format_chat_report, load_chat_questions, run_chat_eval
+    from radar.llm import get_chat_model
+
+    questions = load_chat_questions(path)
+    embedder = get_embedder()
+    chat_model = get_chat_model()
+    with SessionLocal() as session:
+        report = run_chat_eval(session, embedder, chat_model, questions)
+
+    typer.echo(format_chat_report(report))
+    passed = report.citation_accuracy >= min_accuracy and report.declines_correct >= min_declines
+    if not passed:
+        typer.echo("\nBelow checkpoint.")
+        raise typer.Exit(code=1)
+    typer.echo("\nCheckpoint met. ✓")
 
 
 if __name__ == "__main__":

@@ -33,6 +33,8 @@ from radar.db.models import Document, Page
 from radar.db.session import get_session
 from radar.embed import get_embedder
 from radar.embed.fake import FakeEmbedder
+from radar.llm import get_chat_model
+from radar.llm.fake import FakeChatModel
 from radar.main import app
 
 # ---------------------------------------------------------------------------
@@ -137,6 +139,7 @@ def pg_client(
 
     app.dependency_overrides[get_session] = override_get_session
     app.dependency_overrides[get_embedder] = lambda: FakeEmbedder()
+    app.dependency_overrides[get_chat_model] = lambda: FakeChatModel()
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()

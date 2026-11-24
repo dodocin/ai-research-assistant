@@ -4,7 +4,7 @@ A personal reading desk for AI news and research. It pulls in new lab posts and
 papers on its own, takes any PDF or link you drop in, and lets you read each one
 with a chat beside it **that answers only from that document and cites the page.**
 
-> Status: **M2 — search that finds the right page.** Building in public, milestone by milestone.
+> Status: **M3 — chat with citations.** Building in public, milestone by milestone.
 
 ## Why
 
@@ -79,6 +79,10 @@ uv run radar index 1                  # chunk + embed (first run downloads the m
 uv run radar search 1 "your question"
 uv run radar search-eval             # scores recall@5 against evals/search_questions.yaml
 
+# Grounded chat (M3) — needs ANTHROPIC_API_KEY in api/.env
+uv run radar chat 1 "your question"  # answers only from the document, with citations
+uv run radar chat-eval               # citation accuracy, decline rate, cost/question
+
 # 3. Frontend
 cd ../web
 npm install
@@ -93,8 +97,8 @@ Built in milestones, each with a checkpoint and something to post:
 
 - **M0** — repo and skeleton ✓
 - **M1** — one PDF in (documents/pages tables, upload, PyMuPDF extraction) ✓
-- **M2** — search that finds the right page (chunking, embeddings, vector search) · *(current)*
-- **M3** — chat with citations (grounded answers, SSE streaming, traces, evals)
+- **M2** — search that finds the right page (chunking, embeddings, vector search) ✓
+- **M3** — chat with citations (grounded answers, SSE streaming, traces, evals) · *(current)*
 - **M4** — the reader (public v0.1): library + PDF/chat reader
 - **M5** — automatic ingestion (RSS, arXiv, dedup, tagging, filters)
 - **M6** — reading features (reader-specific summaries, compare, quiz, digest, Obsidian export)

@@ -1,0 +1,56 @@
+# Golden set for the M3 grounded-chat eval.
+#
+# answerable:   questions the document genuinely answers, with the page(s) a
+#               human confirmed the answer on (expected_pages).
+# unanswerable: questions the document does NOT answer — the model must decline.
+#
+# Checkpoint (M3):
+#   - 90%+ of citations are accurate (the cited span really appears on its page)
+#   - at least 4 of 5 unanswerable questions are correctly declined
+#   - cost per question is reported
+#
+# doc is matched against a document title substring.
+
+answerable:
+  # ---- Working with AI ----
+  - {id: wai-01, doc: "Working with AI", question: "How many interviews did the researchers conduct, and with how many companies?", expected_pages: [2, 4]}
+  - {id: wai-02, doc: "Working with AI", question: "What kind of work are AI agents most often used for?", expected_pages: [5]}
+  - {id: wai-03, doc: "Working with AI", question: "How did the law firm's mailroom handle incoming mail before AI?", expected_pages: [3]}
+  - {id: wai-04, doc: "Working with AI", question: "How are some companies adding capacity instead of hiring more employees?", expected_pages: [10]}
+  - {id: wai-05, doc: "Working with AI", question: "What were the main bottlenecks companies faced in getting value from AI?", expected_pages: [16, 17]}
+  - {id: wai-06, doc: "Working with AI", question: "What risks does top-down automation create for the workers affected?", expected_pages: [25]}
+  - {id: wai-07, doc: "Working with AI", question: "How did AI speed up an audit that used to take accountants 80 hours?", expected_pages: [14]}
+  - {id: wai-08, doc: "Working with AI", question: "What share of the AI-built software automated previously manual work?", expected_pages: [5]}
+  - {id: wai-09, doc: "Working with AI", question: "How do top-down AI deployments change the balance of power in a company?", expected_pages: [12]}
+  - {id: wai-10, doc: "Working with AI", question: "What did companies need to do with their data before AI could use it well?", expected_pages: [24]}
+
+  # ---- Attention Is All You Need ----
+  - {id: attn-01, doc: "Attention Is All You Need", question: "How many identical layers make up the encoder stack?", expected_pages: [3]}
+  - {id: attn-02, doc: "Attention Is All You Need", question: "How is scaled dot-product attention computed?", expected_pages: [4]}
+  - {id: attn-03, doc: "Attention Is All You Need", question: "Why does using multiple attention heads help compared to a single head?", expected_pages: [5]}
+  - {id: attn-04, doc: "Attention Is All You Need", question: "How does the model represent the order of tokens in a sequence?", expected_pages: [6]}
+  - {id: attn-05, doc: "Attention Is All You Need", question: "How does self-attention compare to recurrent layers in computational complexity?", expected_pages: [6]}
+  - {id: attn-06, doc: "Attention Is All You Need", question: "What translation quality did the Transformer achieve on English-to-German?", expected_pages: [8]}
+  - {id: attn-07, doc: "Attention Is All You Need", question: "What task besides machine translation did the authors test the Transformer on?", expected_pages: [10]}
+  - {id: attn-08, doc: "Attention Is All You Need", question: "Why do recurrent models make parallelization within a sequence difficult?", expected_pages: [2]}
+  - {id: attn-09, doc: "Attention Is All You Need", question: "What do the attention visualizations in the appendix show?", expected_pages: [13]}
+  - {id: attn-10, doc: "Attention Is All You Need", question: "What is the dimension of the base model's representations?", expected_pages: [9]}
+
+  # ---- Effective context engineering for AI agents ----
+  - {id: ctx-01, doc: "context engineering", question: "What is context rot?", expected_pages: [3]}
+  - {id: ctx-02, doc: "context engineering", question: "How does context engineering differ from prompt engineering?", expected_pages: [1, 2]}
+  - {id: ctx-03, doc: "context engineering", question: "What does it mean for a system prompt to be at the right altitude?", expected_pages: [4]}
+  - {id: ctx-04, doc: "context engineering", question: "What is compaction and when is it used?", expected_pages: [8]}
+  - {id: ctx-05, doc: "context engineering", question: "What simple definition of an agent does the post settle on?", expected_pages: [6]}
+  - {id: ctx-06, doc: "context engineering", question: "When is note-taking a better strategy than compaction?", expected_pages: [10]}
+  - {id: ctx-07, doc: "context engineering", question: "Why should context be treated as a finite resource?", expected_pages: [3]}
+  - {id: ctx-08, doc: "context engineering", question: "What example shows memory transforming an agent in a non-coding domain?", expected_pages: [9]}
+  - {id: ctx-09, doc: "context engineering", question: "What should you aim for when writing a system prompt's content?", expected_pages: [5]}
+  - {id: ctx-10, doc: "context engineering", question: "What are the three main context-management techniques for long tasks?", expected_pages: [10]}
+
+unanswerable:
+  - {id: un-01, doc: "Working with AI", question: "What was Anthropic's stock price at the end of 2024?"}
+  - {id: un-02, doc: "Working with AI", question: "What programming language is the Claude model implemented in?"}
+  - {id: un-03, doc: "Attention Is All You Need", question: "What license governs the ImageNet dataset?"}
+  - {id: un-04, doc: "Attention Is All You Need", question: "How many employees did Google have when this paper was written?"}
+  - {id: un-05, doc: "context engineering", question: "What was Anthropic's total revenue in 2024?"}

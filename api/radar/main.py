@@ -9,21 +9,33 @@ Exposes the liveness probe plus the M1 document endpoints:
 Search (M2) and chat (M3) mount here as those milestones land.
 """
 
-from collections.abc import Sequence
+import json
+from collections.abc import Iterator, Sequence
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Response, UploadFile
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from radar.chat.service import answer_question, stream_answer
 from radar.config import settings
 from radar.db.models import Document
 from radar.db.session import get_session
 from radar.embed import Embedder, get_embedder
 from radar.index.service import ensure_document_indexed, index_document
 from radar.ingest.service import ingest_pdf
-from radar.schemas import DocumentDetail, DocumentOut, IndexOut, SearchHitOut
+from radar.llm import ChatModel, get_chat_model
+from radar.schemas import (
+    ChatAnswerOut,
+    ChatCitationOut,
+    ChatRequest,
+    DocumentDetail,
+    DocumentOut,
+    IndexOut,
+    SearchHitOut,
+)
 from radar.search.service import search_document
 
 app = FastAPI(title=settings.app_name, version="0.1.0")
@@ -31,8 +43,10 @@ app = FastAPI(title=settings.app_name, version="0.1.0")
 # A reusable typed dependency: "inject a database session." The Annotated form
 # keeps the Depends() out of the default argument (cleaner, and lint-friendly).
 SessionDep = Annotated[Session, Depends(get_session)]
-# The embedder is injected the same way, so tests can swap in a fake one.
+# The embedder and chat model are injected the same way, so tests can swap in
+# deterministic fakes (no model download, no API key, no tokens spent).
 EmbedderDep = Annotated[Embedder, Depends(get_embedder)]
+ChatModelDep = Annotated[ChatModel, Depends(get_chat_model)]
 
 
 class Health(BaseModel):
@@ -132,3 +146,69 @@ def search_endpoint(
     ensure_document_indexed(session, document, embedder)
     hits = search_document(session, document_id, q, embedder, k=k or settings.search_default_k)
     return [SearchHitOut.model_validate(hit) for hit in hits]
+
+
+@app.post("/documents/{document_id}/chat", response_model=ChatAnswerOut)
+def chat_endpoint(
+    document_id: int,
+    body: ChatRequest,
+    session: SessionDep,
+    embedder: EmbedderDep,
+    chat_model: ChatModelDep,
+) -> ChatAnswerOut:
+    """Answer a question about a document, grounded only in its passages.
+
+    Retrieves the most relevant passages, has the model answer strictly from
+    them with citations (or decline), and logs a trace with cost and latency.
+    """
+    document = session.get(Document, document_id)
+    if document is None:
+        raise HTTPException(status_code=404, detail="Document not found.")
+    if not body.question.strip():
+        raise HTTPException(status_code=400, detail="Question must not be empty.")
+
+    result = answer_question(session, document, body.question, embedder, chat_model)
+    answer = result.answer
+    return ChatAnswerOut(
+        answer=answer.text,
+        declined=answer.declined,
+        citations=[
+            ChatCitationOut(
+                page_number=c.page_number, chunk_id=c.chunk_id, quoted_text=c.quoted_text
+            )
+            for c in answer.citations
+        ],
+        model=answer.model_name,
+        input_tokens=answer.usage.input_tokens,
+        output_tokens=answer.usage.output_tokens,
+        cost_usd=answer.cost_usd,
+        latency_ms=answer.latency_ms,
+        trace_id=result.trace_id,
+    )
+
+
+@app.post("/documents/{document_id}/chat/stream")
+def chat_stream_endpoint(
+    document_id: int,
+    body: ChatRequest,
+    session: SessionDep,
+    embedder: EmbedderDep,
+    chat_model: ChatModelDep,
+) -> StreamingResponse:
+    """Stream a grounded answer as Server-Sent Events.
+
+    Emits ``data: {"type":"delta","text":...}`` events as the answer is written,
+    then a final ``data: {"type":"done", ...}`` carrying citations, cost and the
+    trace id.
+    """
+    document = session.get(Document, document_id)
+    if document is None:
+        raise HTTPException(status_code=404, detail="Document not found.")
+    if not body.question.strip():
+        raise HTTPException(status_code=400, detail="Question must not be empty.")
+
+    def event_source() -> Iterator[str]:
+        for event in stream_answer(session, document, body.question, embedder, chat_model):
+            yield f"data: {json.dumps(event)}\n\n"
+
+    return StreamingResponse(event_source(), media_type="text/event-stream")

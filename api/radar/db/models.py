@@ -14,7 +14,9 @@ from datetime import date, datetime
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
+    Boolean,
     DateTime,
+    Float,
     ForeignKey,
     Integer,
     String,
@@ -105,3 +107,26 @@ class Chunk(Base):
     dimension: Mapped[int] = mapped_column(Integer)
 
     document: Mapped["Document"] = relationship(back_populates="chunks")
+
+
+class Trace(Base):
+    """One logged model call: tokens, cost and latency (M3).
+
+    Every grounded-chat answer writes a row here, which is how the system
+    reports cost per question and, later, powers the cost/quality page (M7).
+    """
+
+    __tablename__ = "traces"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    operation: Mapped[str] = mapped_column(String(32))  # 'chat' for now
+    model_name: Mapped[str] = mapped_column(String(128))
+    document_id: Mapped[int | None] = mapped_column(Integer)  # not an FK: traces outlive docs
+    question: Mapped[str] = mapped_column(Text)
+    input_tokens: Mapped[int] = mapped_column(Integer)
+    output_tokens: Mapped[int] = mapped_column(Integer)
+    cost_usd: Mapped[float] = mapped_column(Float)
+    latency_ms: Mapped[int] = mapped_column(Integer)
+    declined: Mapped[bool] = mapped_column(Boolean)
+    citation_count: Mapped[int] = mapped_column(Integer)

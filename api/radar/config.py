@@ -37,6 +37,13 @@ class Settings(BaseSettings):
     # Search (M2): how many passages a search returns by default.
     search_default_k: int = 5
 
+    # Grounded chat (M3). The API key is the first real secret — it lives in a
+    # git-ignored .env locally, Secret Manager in production, never in the repo.
+    anthropic_api_key: str | None = None
+    chat_model: str = "claude-opus-5-5"  # set CHAT_MODEL=claude-sonnet-5-5 for cheaper
+    chat_max_tokens: int = 1024
+    chat_search_k: int = 6  # passages retrieved and handed to the model as context
+
     # App metadata
     app_name: str = "AI Research Radar"
     environment: str = "local"
