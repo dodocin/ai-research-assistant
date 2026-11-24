@@ -23,6 +23,7 @@ web/out/
 .idea/
 .vscode/
 
-# Local data
+# Local data — raw ingested files (incl. copyrighted PDFs) never get committed
 *.sqlite3
-/storage/
+storage/
+api/storage/

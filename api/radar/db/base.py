@@ -11,5 +11,6 @@ class Base(DeclarativeBase):
     """Shared declarative base for all radar ORM models."""
 
 
-# Import model modules below so their tables register on ``Base.metadata``.
-# (None yet — the `documents` and `pages` tables arrive in M1.)
+# Models live in ``radar.db.models`` and import this Base. They are imported for
+# metadata registration in ``alembic/env.py`` (and wherever the app needs them),
+# which avoids a circular import here.

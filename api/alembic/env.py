@@ -11,10 +11,8 @@ from sqlalchemy import engine_from_config, pool
 
 from alembic import context
 from radar.config import settings
+from radar.db import models  # noqa: F401  (registers tables on Base.metadata)
 from radar.db.base import Base
-
-# Import model modules so their tables are registered on Base.metadata.
-# (None yet; `documents` and `pages` arrive in M1.)
 
 config = context.config
 config.set_main_option("sqlalchemy.url", settings.database_url)
