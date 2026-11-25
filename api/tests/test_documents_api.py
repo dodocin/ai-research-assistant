@@ -60,3 +60,22 @@ def test_non_pdf_is_rejected(client: TestClient) -> None:
 
 def test_unknown_document_is_404(client: TestClient) -> None:
     assert client.get("/documents/999999").status_code == 404
+
+
+def test_get_document_file_serves_the_pdf(
+    client: TestClient,
+    make_pdf: Callable[[list[str]], bytes],
+) -> None:
+    pdf = make_pdf(["only page"])
+    doc_id = client.post(
+        "/documents", files={"file": ("paper.pdf", pdf, "application/pdf")}
+    ).json()["id"]
+
+    resp = client.get(f"/documents/{doc_id}/file")
+    assert resp.status_code == 200
+    assert resp.headers["content-type"] == "application/pdf"
+    assert resp.content.startswith(b"%PDF")  # the raw PDF bytes
+
+
+def test_get_document_file_unknown_is_404(client: TestClient) -> None:
+    assert client.get("/documents/999/file").status_code == 404

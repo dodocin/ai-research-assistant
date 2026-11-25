@@ -128,3 +128,12 @@
     @apply font-sans;
   }
 }
+/* Citation highlight on the PDF text layer (M4 reader). The text itself is
+   drawn on the canvas below; the text layer is invisible, so we keep the mark's
+   text transparent (a <mark> defaults to black, which would double the glyphs)
+   and show only a translucent background — a highlighter over the real text. */
+.radar-hl {
+  color: transparent !important;
+  background-color: rgba(250, 204, 21, 0.4);
+  border-radius: 2px;
+}

@@ -11,10 +11,12 @@ Search (M2) and chat (M3) mount here as those milestones land.
 
 import json
 from collections.abc import Iterator, Sequence
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Response, UploadFile
-from fastapi.responses import StreamingResponse
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -39,6 +41,14 @@ from radar.schemas import (
 from radar.search.service import search_document
 
 app = FastAPI(title=settings.app_name, version="0.1.0")
+
+# Let the web reader (a different origin) call this API from the browser.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_allow_origins,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 # A reusable typed dependency: "inject a database session." The Annotated form
 # keeps the Depends() out of the default argument (cleaner, and lint-friendly).
@@ -104,6 +114,19 @@ def get_document(
     if document is None:
         raise HTTPException(status_code=404, detail="Document not found.")
     return document
+
+
+@app.get("/documents/{document_id}/file")
+def get_document_file(document_id: int, session: SessionDep) -> FileResponse:
+    """Serve the raw PDF so the reader (react-pdf) can render it."""
+    document = session.get(Document, document_id)
+    if document is None:
+        raise HTTPException(status_code=404, detail="Document not found.")
+    path = Path(document.storage_path)
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Stored file is missing.")
+    filename = f"{document.title or 'document'}.pdf"
+    return FileResponse(path, media_type="application/pdf", filename=filename)
 
 
 @app.post("/documents/{document_id}/index", response_model=IndexOut)

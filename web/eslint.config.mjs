@@ -12,7 +12,14 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Vendored, minified pdf.js worker — not ours to lint.
+    "public/**",
   ]),
+  {
+    // Client-only mount guards and localStorage hydration legitimately call
+    // setState from an effect; keep the rule visible but non-blocking.
+    rules: { "react-hooks/set-state-in-effect": "warn" },
+  },
 ]);
 
 export default eslintConfig;

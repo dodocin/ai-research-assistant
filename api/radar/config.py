@@ -44,6 +44,10 @@ class Settings(BaseSettings):
     chat_max_tokens: int = 1024
     chat_search_k: int = 6  # passages retrieved and handed to the model as context
 
+    # The web reader (M4) runs on a different origin, so the browser needs the
+    # API to allow it explicitly (CORS). Comma-separated or JSON list in env.
+    cors_allow_origins: list[str] = ["http://localhost:3000"]
+
     # App metadata
     app_name: str = "AI Research Radar"
     environment: str = "local"
