@@ -7,12 +7,13 @@ import "react-pdf/dist/Page/TextLayer.css";
 import "react-pdf/dist/Page/AnnotationLayer.css";
 
 import { Button } from "@/components/ui/button";
+import { TextReader } from "@/components/text-reader";
 import {
   askQuestion,
   documentFileUrl,
   getDocument,
   type ChatAnswer,
-  type DocumentSummary,
+  type DocumentDetail,
 } from "@/lib/api";
 
 // The worker was copied to public/ so its version matches pdfjs-dist exactly.
@@ -31,7 +32,7 @@ function escapeHtml(s: string): string {
 }
 
 export function Reader({ documentId }: { documentId: number }) {
-  const [meta, setMeta] = useState<DocumentSummary | null>(null);
+  const [meta, setMeta] = useState<DocumentDetail | null>(null);
   const [numPages, setNumPages] = useState(0);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [question, setQuestion] = useState("");
@@ -118,43 +119,60 @@ export function Reader({ documentId }: { documentId: number }) {
         <h1 className="truncate text-sm font-medium">
           {meta?.title ?? `Document #${documentId}`}
         </h1>
+        {meta?.source?.startsWith("http") && (
+          <a
+            href={meta.source}
+            target="_blank"
+            rel="noreferrer"
+            className="text-muted-foreground hover:text-foreground ml-auto text-xs whitespace-nowrap"
+          >
+            Open original ↗
+          </a>
+        )}
         {meta && (
-          <span className="text-muted-foreground ml-auto text-xs">
-            {meta.page_count} pages
+          <span
+            className={`text-muted-foreground text-xs ${meta.source?.startsWith("http") ? "" : "ml-auto"}`}
+          >
+            {meta.source_type === "url" ? "web article" : `${meta.page_count} pages`}
           </span>
         )}
       </header>
 
       <div className="flex min-h-0 flex-1">
-        {/* Left: the PDF */}
+        {/* Left: the document — PDF viewer, or text view for web articles */}
         <div ref={pdfPaneRef} className="bg-muted/30 min-h-0 flex-1 overflow-y-auto p-6">
-          {!mounted ? (
-            <p className="text-muted-foreground text-sm">Loading PDF…</p>
+          {!mounted || !meta ? (
+            <p className="text-muted-foreground text-sm">Loading…</p>
+          ) : meta.source_type === "pdf" ? (
+            <Document
+              file={fileUrl}
+              onLoadSuccess={({ numPages }) => setNumPages(numPages)}
+              loading={<p className="text-muted-foreground text-sm">Loading PDF…</p>}
+              error={
+                <p className="text-sm text-red-600">
+                  Couldn&apos;t load the PDF. Is the API running on :8000?
+                </p>
+              }
+            >
+              {Array.from({ length: numPages }, (_, i) => i + 1).map((n) => (
+                <div
+                  key={n}
+                  id={`radar-page-${n}`}
+                  className="mx-auto mb-4 w-fit bg-white shadow-sm"
+                >
+                  <Page
+                    pageNumber={n}
+                    width={pageWidth}
+                    customTextRenderer={highlight?.page === n ? textRenderer : undefined}
+                  />
+                </div>
+              ))}
+            </Document>
           ) : (
-          <Document
-            file={fileUrl}
-            onLoadSuccess={({ numPages }) => setNumPages(numPages)}
-            loading={<p className="text-muted-foreground text-sm">Loading PDF…</p>}
-            error={
-              <p className="text-sm text-red-600">
-                Couldn&apos;t load the PDF. Is the API running on :8000?
-              </p>
-            }
-          >
-            {Array.from({ length: numPages }, (_, i) => i + 1).map((n) => (
-              <div
-                key={n}
-                id={`radar-page-${n}`}
-                className="mx-auto mb-4 w-fit bg-white shadow-sm"
-              >
-                <Page
-                  pageNumber={n}
-                  width={pageWidth}
-                  customTextRenderer={highlight?.page === n ? textRenderer : undefined}
-                />
-              </div>
-            ))}
-          </Document>
+            <TextReader
+              text={meta.pages.map((p) => p.text).join("\n\n")}
+              highlightSpan={highlight?.span ?? null}
+            />
           )}
         </div>
 

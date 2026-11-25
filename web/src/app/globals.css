@@ -137,3 +137,10 @@
   background-color: rgba(250, 204, 21, 0.4);
   border-radius: 2px;
 }
+
+/* Citation highlight for the web-article (text) reader — plain DOM text. */
+.radar-hl-text {
+  background-color: rgba(250, 204, 21, 0.45);
+  border-radius: 2px;
+  padding: 0 1px;
+}

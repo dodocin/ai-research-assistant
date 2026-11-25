@@ -23,11 +23,13 @@ from sqlalchemy.orm import Session
 
 from radar.chat.service import answer_question, stream_answer
 from radar.config import settings
-from radar.db.models import Document
+from radar.db.models import Document, InboxItem, Source
 from radar.db.session import get_session
 from radar.embed import Embedder, get_embedder
+from radar.inbox import admit_item, pending_items, skip_item
 from radar.index.service import ensure_document_indexed, index_document
 from radar.ingest.service import ingest_pdf
+from radar.library import remove_document
 from radar.llm import ChatModel, get_chat_model
 from radar.schemas import (
     ChatAnswerOut,
@@ -35,10 +37,15 @@ from radar.schemas import (
     ChatRequest,
     DocumentDetail,
     DocumentOut,
+    InboxItemOut,
     IndexOut,
+    PollResult,
     SearchHitOut,
+    SourceCreate,
+    SourceOut,
 )
 from radar.search.service import search_document
+from radar.sources.poll import poll_all
 
 app = FastAPI(title=settings.app_name, version="0.1.0")
 
@@ -114,6 +121,15 @@ def get_document(
     if document is None:
         raise HTTPException(status_code=404, detail="Document not found.")
     return document
+
+
+@app.delete("/documents/{document_id}", status_code=204)
+def delete_document_endpoint(document_id: int, session: SessionDep) -> None:
+    """Remove a document from the library (any inbox item returns to pending)."""
+    document = session.get(Document, document_id)
+    if document is None:
+        raise HTTPException(status_code=404, detail="Document not found.")
+    remove_document(session, document)
 
 
 @app.get("/documents/{document_id}/file")
@@ -235,3 +251,95 @@ def chat_stream_endpoint(
             yield f"data: {json.dumps(event)}\n\n"
 
     return StreamingResponse(event_source(), media_type="text/event-stream")
+
+
+# --- Sources (curated subscriptions) -------------------------------------
+
+
+@app.get("/sources", response_model=list[SourceOut])
+def list_sources(session: SessionDep) -> Sequence[Source]:
+    """List curated sources, newest first."""
+    return session.scalars(select(Source).order_by(Source.id.desc())).all()
+
+
+@app.post("/sources", response_model=SourceOut, status_code=201)
+def create_source(body: SourceCreate, session: SessionDep) -> Source:
+    """Subscribe to a source. Nothing ingests until you poll and admit."""
+    if body.kind not in {"rss", "arxiv", "url"}:
+        raise HTTPException(status_code=400, detail="kind must be rss, arxiv, or url")
+    source = Source(
+        name=body.name or body.config,
+        kind=body.kind,
+        config=body.config,
+        enabled=True,
+        include_keywords=body.include_keywords or None,
+        exclude_keywords=body.exclude_keywords or None,
+    )
+    session.add(source)
+    session.commit()
+    session.refresh(source)
+    return source
+
+
+@app.post("/sources/{source_id}/toggle", response_model=SourceOut)
+def toggle_source(source_id: int, session: SessionDep) -> Source:
+    """Enable/disable a source (disabled sources are skipped when polling)."""
+    source = session.get(Source, source_id)
+    if source is None:
+        raise HTTPException(status_code=404, detail="Source not found.")
+    source.enabled = not source.enabled
+    session.commit()
+    session.refresh(source)
+    return source
+
+
+@app.delete("/sources/{source_id}", status_code=204)
+def delete_source(source_id: int, session: SessionDep) -> None:
+    """Remove a source. Its already-queued inbox items are left as-is."""
+    source = session.get(Source, source_id)
+    if source is None:
+        raise HTTPException(status_code=404, detail="Source not found.")
+    session.delete(source)
+    session.commit()
+
+
+@app.post("/poll", response_model=PollResult)
+def poll_endpoint(session: SessionDep) -> PollResult:
+    """Check all enabled sources for new items (into the review inbox)."""
+    results = poll_all(session)
+    return PollResult(
+        sources_polled=len(results),
+        new_items=sum(r.new_items for r in results),
+        errors=[f"{r.name}: {r.error}" for r in results if r.error],
+    )
+
+
+# --- Inbox (review queue) ------------------------------------------------
+
+
+@app.get("/inbox", response_model=list[InboxItemOut])
+def list_inbox(session: SessionDep) -> Sequence[InboxItem]:
+    """Pending candidates awaiting review, newest first."""
+    return pending_items(session)
+
+
+@app.post("/inbox/{item_id}/admit", response_model=DocumentOut)
+def admit_endpoint(item_id: int, session: SessionDep) -> Document:
+    """Ingest a pending item into the library."""
+    item = session.get(InboxItem, item_id)
+    if item is None:
+        raise HTTPException(status_code=404, detail="Inbox item not found.")
+    try:
+        return admit_item(session, item)
+    except Exception as exc:  # network/parse failure
+        raise HTTPException(status_code=502, detail=f"Could not admit item: {exc}") from exc
+
+
+@app.post("/inbox/{item_id}/skip", response_model=InboxItemOut)
+def skip_endpoint(item_id: int, session: SessionDep) -> InboxItem:
+    """Dismiss a pending item."""
+    item = session.get(InboxItem, item_id)
+    if item is None:
+        raise HTTPException(status_code=404, detail="Inbox item not found.")
+    skip_item(session, item)
+    return item

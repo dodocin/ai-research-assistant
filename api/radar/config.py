@@ -37,6 +37,11 @@ class Settings(BaseSettings):
     # Search (M2): how many passages a search returns by default.
     search_default_k: int = 5
 
+    # Ingestion (M5): cap how many items one poll takes from a source, so a large
+    # RSS archive doesn't flood the inbox. Feeds are newest-first, so this keeps
+    # the most recent ones.
+    poll_max_items_per_source: int = 5
+
     # Grounded chat (M3). The API key is the first real secret — it lives in a
     # git-ignored .env locally, Secret Manager in production, never in the repo.
     anthropic_api_key: str | None = None

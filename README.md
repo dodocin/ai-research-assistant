@@ -4,7 +4,7 @@ A personal reading desk for AI news and research. It pulls in new lab posts and
 papers on its own, takes any PDF or link you drop in, and lets you read each one
 with a chat beside it **that answers only from that document and cites the page.**
 
-> Status: **M4 — the reader (public v0.1).** Building in public, milestone by milestone.
+> Status: **M5 — automatic ingestion (sources + review inbox).** Building in public, milestone by milestone.
 
 ## Why
 
@@ -99,8 +99,8 @@ Built in milestones, each with a checkpoint and something to post:
 - **M1** — one PDF in (documents/pages tables, upload, PyMuPDF extraction) ✓
 - **M2** — search that finds the right page (chunking, embeddings, vector search) ✓
 - **M3** — chat with citations (grounded answers, SSE streaming, traces, evals) ✓
-- **M4** — the reader (public v0.1): library + PDF/chat reader · *(current)*
-- **M5** — automatic ingestion (RSS, arXiv, dedup, tagging, filters)
+- **M4** — the reader (public v0.1): library + PDF/chat reader ✓
+- **M5** — automatic ingestion (curated sources, poll, dedup, review inbox) · *(current)*
 - **M6** — reading features (reader-specific summaries, compare, quiz, digest, Obsidian export)
 - **M7** — deploy and harden (public v1.0): Cloud Run, Vercel, hosted Postgres, cost/quality page
 

@@ -8,7 +8,9 @@ Kept free of FastAPI and Typer so both the HTTP endpoint and the CLI can call
 the exact same code path.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 
 from sqlalchemy import select
@@ -17,6 +19,7 @@ from sqlalchemy.orm import Session
 from radar.config import settings
 from radar.db.models import Document, Page
 from radar.extract.pdf import extract_pdf
+from radar.extract.web import extract_html
 from radar.ingest.storage import compute_hash, store_raw
 
 
@@ -61,6 +64,51 @@ def ingest_pdf(
         content_hash=content_hash,
         storage_path=str(path),
         pages=[Page(page_number=i, text=text) for i, text in enumerate(extracted.pages, start=1)],
+    )
+    session.add(document)
+    session.commit()
+    session.refresh(document)
+    return IngestResult(document=document, created=True)
+
+
+def ingest_web(
+    session: Session,
+    url: str,
+    *,
+    fetch_html: Callable[[str], str],
+    storage_dir: Path | None = None,
+    title: str | None = None,
+    published_date: date | None = None,
+) -> IngestResult:
+    """Ingest a web article: fetch the page, extract clean text, store it.
+
+    A web article has no pages, so it becomes a single-page document. Idempotent
+    by content hash (of the extracted text). ``fetch_html`` is injected so this
+    stays testable offline.
+    """
+    storage_dir = storage_dir or settings.storage_dir
+    html = fetch_html(url)
+    extracted = extract_html(html)
+    if not extracted.text:
+        raise ValueError("No article text could be extracted from the page.")
+
+    content_hash = compute_hash(extracted.text.encode("utf-8"))
+    existing = session.scalar(select(Document).where(Document.content_hash == content_hash))
+    if existing is not None:
+        return IngestResult(document=existing, created=False)
+
+    path = store_raw(html.encode("utf-8"), content_hash, storage_dir, suffix=".html")
+
+    document = Document(
+        title=title or extracted.title or url,
+        source_type="url",
+        source=url,
+        authors=extracted.author,
+        published_date=published_date or extracted.published_date,
+        page_count=1,
+        content_hash=content_hash,
+        storage_path=str(path),
+        pages=[Page(page_number=1, text=extracted.text)],
     )
     session.add(document)
     session.commit()

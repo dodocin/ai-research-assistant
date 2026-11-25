@@ -9,6 +9,8 @@ from dataclasses import dataclass
 
 import pymupdf
 
+from radar.extract.clean import clean_text
+
 
 @dataclass(frozen=True)
 class ExtractedPdf:
@@ -36,7 +38,7 @@ def extract_pdf(data: bytes) -> ExtractedPdf:
     """
     with pymupdf.open(stream=data, filetype="pdf") as doc:
         page_count = doc.page_count
-        pages = [page.get_text() for page in doc]
+        pages = [clean_text(page.get_text()) for page in doc]
         meta = doc.metadata or {}
 
     return ExtractedPdf(

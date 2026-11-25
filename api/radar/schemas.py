@@ -69,6 +69,51 @@ class ChatCitationOut(BaseModel):
     quoted_text: str
 
 
+class InboxItemOut(BaseModel):
+    """A pending (or reviewed) candidate in the inbox."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    source_id: int | None
+    kind: str
+    external_url: str
+    title: str | None
+    published_date: date | None
+    summary: str | None
+    status: str
+    document_id: int | None
+    discovered_at: datetime
+
+
+class SourceOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    kind: str
+    config: str
+    enabled: bool
+    include_keywords: str | None
+    exclude_keywords: str | None
+    last_polled_at: datetime | None
+    created_at: datetime
+
+
+class SourceCreate(BaseModel):
+    kind: str  # 'rss' | 'arxiv' | 'url'
+    config: str
+    name: str | None = None
+    include_keywords: str | None = None
+    exclude_keywords: str | None = None
+
+
+class PollResult(BaseModel):
+    sources_polled: int
+    new_items: int
+    errors: list[str]  # "source name: reason" for any source that failed
+
+
 class ChatAnswerOut(BaseModel):
     """A grounded answer plus its citations and what the call cost."""
 

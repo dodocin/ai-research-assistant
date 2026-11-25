@@ -200,5 +200,131 @@ def chat_eval(
     typer.echo("\nCheckpoint met. ✓")
 
 
+@app.command()
+def remove(document_id: int) -> None:
+    """Remove a document from the library (returns any inbox item to pending)."""
+    from radar.db.models import Document
+    from radar.db.session import SessionLocal
+    from radar.library import remove_document
+
+    with SessionLocal() as session:
+        doc = session.get(Document, document_id)
+        if doc is None:
+            raise typer.BadParameter(f"No document #{document_id}")
+        title = doc.title
+        remove_document(session, doc)
+        typer.echo(f"Removed document #{document_id} — {title!r}")
+
+
+source_app = typer.Typer(help="Manage curated sources (M5).", no_args_is_help=True)
+app.add_typer(source_app, name="source")
+
+
+@source_app.command("add")
+def source_add(
+    kind: str = typer.Argument(help="rss | arxiv | url"),
+    config: str = typer.Argument(help="feed URL, arxiv query (e.g. cat:cs.CL), or page URL"),
+    name: str = typer.Option("", help="A label for the source."),
+    include: str = typer.Option("", help="Comma-separated keywords to require."),
+    exclude: str = typer.Option("", help="Comma-separated keywords to exclude."),
+) -> None:
+    """Subscribe to a source. Nothing ingests until you poll and admit."""
+    from radar.db.models import Source
+    from radar.db.session import SessionLocal
+
+    if kind not in {"rss", "arxiv", "url"}:
+        raise typer.BadParameter("kind must be rss, arxiv, or url")
+    with SessionLocal() as session:
+        source = Source(
+            name=name or config,
+            kind=kind,
+            config=config,
+            enabled=True,
+            include_keywords=include or None,
+            exclude_keywords=exclude or None,
+        )
+        session.add(source)
+        session.commit()
+        typer.echo(f"Added source #{source.id}: {source.name} ({kind})")
+
+
+@source_app.command("list")
+def source_list() -> None:
+    """List curated sources."""
+    from radar.db.models import Source
+    from radar.db.session import SessionLocal
+
+    with SessionLocal() as session:
+        sources = session.scalars(select(Source).order_by(Source.id)).all()
+        if not sources:
+            typer.echo("No sources yet. Add one with `radar source add`.")
+            return
+        for s in sources:
+            flag = "on" if s.enabled else "off"
+            typer.echo(f"#{s.id} [{flag}] {s.kind}: {s.name} — {s.config}")
+
+
+@app.command()
+def poll() -> None:
+    """Check all enabled sources for new items (into the review inbox)."""
+    from radar.db.session import SessionLocal
+    from radar.sources import poll_all
+
+    with SessionLocal() as session:
+        results = poll_all(session)
+    total = sum(r.new_items for r in results)
+    typer.echo(f"Polled {len(results)} sources — {total} new item(s) queued for review.")
+    for r in results:
+        if r.error:
+            typer.echo(f"  ! {r.name}: {r.error}")
+
+
+@app.command()
+def inbox() -> None:
+    """List pending items awaiting your review."""
+    from radar.db.session import SessionLocal
+    from radar.inbox import pending_items
+
+    with SessionLocal() as session:
+        items = pending_items(session)
+        if not items:
+            typer.echo("Inbox empty. Run `radar poll` to check your sources.")
+            return
+        for it in items:
+            typer.echo(f"#{it.id} [{it.kind}] {it.title or it.external_url}")
+            typer.echo(f"      {it.external_url}")
+
+
+@app.command()
+def admit(item_id: int) -> None:
+    """Ingest a pending inbox item into the library."""
+    from radar.db.models import InboxItem
+    from radar.db.session import SessionLocal
+    from radar.inbox import admit_item
+
+    with SessionLocal() as session:
+        item = session.get(InboxItem, item_id)
+        if item is None:
+            raise typer.BadParameter(f"No inbox item #{item_id}")
+        typer.echo(f"Fetching {item.external_url} …")
+        doc = admit_item(session, item)
+        typer.echo(f"Admitted: document #{doc.id} — {doc.title!r} ({doc.page_count} pages)")
+
+
+@app.command()
+def skip(item_id: int) -> None:
+    """Skip a pending inbox item (it won't show up again)."""
+    from radar.db.models import InboxItem
+    from radar.db.session import SessionLocal
+    from radar.inbox import skip_item
+
+    with SessionLocal() as session:
+        item = session.get(InboxItem, item_id)
+        if item is None:
+            raise typer.BadParameter(f"No inbox item #{item_id}")
+        skip_item(session, item)
+        typer.echo(f"Skipped #{item_id}.")
+
+
 if __name__ == "__main__":
     app()

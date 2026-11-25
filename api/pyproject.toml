@@ -20,6 +20,8 @@ dependencies = [
     "fastembed>=0.4",
     "pyyaml>=6.0",
     "anthropic>=0.40",
+    "feedparser>=6.0",
+    "trafilatura>=1.12",
 ]
 
 [project.scripts]
@@ -68,6 +70,12 @@ follow_imports = "skip"
 # fastembed ships no type information.
 [[tool.mypy.overrides]]
 module = ["fastembed", "fastembed.*"]
+ignore_missing_imports = true
+follow_imports = "skip"
+
+# feedparser and trafilatura ship no type information.
+[[tool.mypy.overrides]]
+module = ["feedparser", "feedparser.*", "trafilatura", "trafilatura.*"]
 ignore_missing_imports = true
 follow_imports = "skip"
 

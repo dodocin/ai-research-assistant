@@ -29,7 +29,7 @@ from sqlalchemy.pool import StaticPool
 from radar.config import settings
 from radar.db import models  # noqa: F401  (register tables on Base.metadata)
 from radar.db.base import Base
-from radar.db.models import Document, Page
+from radar.db.models import Document, InboxItem, Page, Source
 from radar.db.session import get_session
 from radar.embed import get_embedder
 from radar.embed.fake import FakeEmbedder
@@ -41,7 +41,14 @@ from radar.main import app
 # SQLite backend — non-vector tables only
 # ---------------------------------------------------------------------------
 
-_SQLITE_TABLES = [Document.__table__, Page.__table__]
+# Non-vector tables run on fast in-memory SQLite (the vector-backed chunks table
+# needs Postgres; chat/search tests use the pg_* fixtures).
+_SQLITE_TABLES = [
+    Document.__table__,
+    Page.__table__,
+    Source.__table__,
+    InboxItem.__table__,
+]
 
 
 @pytest.fixture

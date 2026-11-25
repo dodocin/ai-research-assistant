@@ -40,7 +40,10 @@ export async function listDocuments(): Promise<DocumentSummary[]> {
   return res.json();
 }
 
-export async function getDocument(id: number): Promise<DocumentSummary> {
+export type DocumentPage = { page_number: number; text: string };
+export type DocumentDetail = DocumentSummary & { pages: DocumentPage[] };
+
+export async function getDocument(id: number): Promise<DocumentDetail> {
   const res = await fetch(`${API_BASE}/documents/${id}`, { cache: "no-store" });
   if (!res.ok) throw new Error(`Document ${id} not found`);
   return res.json();
@@ -49,6 +52,11 @@ export async function getDocument(id: number): Promise<DocumentSummary> {
 // The raw PDF, for react-pdf to render.
 export function documentFileUrl(id: number): string {
   return `${API_BASE}/documents/${id}/file`;
+}
+
+export async function deleteDocument(id: number): Promise<void> {
+  const res = await fetch(`${API_BASE}/documents/${id}`, { method: "DELETE" });
+  if (!res.ok) throw new Error(`Remove failed (${res.status})`);
 }
 
 export async function askQuestion(
@@ -62,4 +70,84 @@ export async function askQuestion(
   });
   if (!res.ok) throw new Error(`Chat failed (${res.status})`);
   return res.json();
+}
+
+// --- Sources & inbox (M5) -------------------------------------------------
+
+export type Source = {
+  id: number;
+  name: string;
+  kind: string;
+  config: string;
+  enabled: boolean;
+  include_keywords: string | null;
+  exclude_keywords: string | null;
+  last_polled_at: string | null;
+  created_at: string;
+};
+
+export type InboxItem = {
+  id: number;
+  source_id: number | null;
+  kind: string;
+  external_url: string;
+  title: string | null;
+  published_date: string | null;
+  summary: string | null;
+  status: string;
+  document_id: number | null;
+  discovered_at: string;
+};
+
+async function json<T>(res: Response, what: string): Promise<T> {
+  if (!res.ok) throw new Error(`${what} failed (${res.status})`);
+  return res.json();
+}
+
+export async function listSources(): Promise<Source[]> {
+  return json(await fetch(`${API_BASE}/sources`, { cache: "no-store" }), "Load sources");
+}
+
+export async function createSource(body: {
+  kind: string;
+  config: string;
+  name?: string;
+  include_keywords?: string;
+  exclude_keywords?: string;
+}): Promise<Source> {
+  const res = await fetch(`${API_BASE}/sources`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  return json(res, "Create source");
+}
+
+export async function toggleSource(id: number): Promise<Source> {
+  return json(await fetch(`${API_BASE}/sources/${id}/toggle`, { method: "POST" }), "Toggle");
+}
+
+export async function deleteSource(id: number): Promise<void> {
+  const res = await fetch(`${API_BASE}/sources/${id}`, { method: "DELETE" });
+  if (!res.ok) throw new Error(`Delete source failed (${res.status})`);
+}
+
+export async function pollSources(): Promise<{
+  sources_polled: number;
+  new_items: number;
+  errors: string[];
+}> {
+  return json(await fetch(`${API_BASE}/poll`, { method: "POST" }), "Poll");
+}
+
+export async function listInbox(): Promise<InboxItem[]> {
+  return json(await fetch(`${API_BASE}/inbox`, { cache: "no-store" }), "Load inbox");
+}
+
+export async function admitItem(id: number): Promise<DocumentSummary> {
+  return json(await fetch(`${API_BASE}/inbox/${id}/admit`, { method: "POST" }), "Admit");
+}
+
+export async function skipItem(id: number): Promise<InboxItem> {
+  return json(await fetch(`${API_BASE}/inbox/${id}/skip`, { method: "POST" }), "Skip");
 }

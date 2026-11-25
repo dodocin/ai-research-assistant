@@ -109,6 +109,57 @@ class Chunk(Base):
     document: Mapped["Document"] = relationship(back_populates="chunks")
 
 
+class Source(Base):
+    """A curated source you subscribe to (M5). Nothing is ingested unless you
+    added its source — polling only ever pulls from these.
+
+    kind: 'rss' (feed url), 'arxiv' (a query like 'cat:cs.CL'), or 'url' (a
+    single page to drop in). Keyword filters narrow what a source contributes.
+    """
+
+    __tablename__ = "sources"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(256))
+    kind: Mapped[str] = mapped_column(String(16))
+    config: Mapped[str] = mapped_column(String(1024))  # feed url / arxiv query / page url
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    include_keywords: Mapped[str | None] = mapped_column(String(512))  # comma-separated
+    exclude_keywords: Mapped[str | None] = mapped_column(String(512))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    last_polled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    items: Mapped[list["InboxItem"]] = relationship(back_populates="source")
+
+
+class InboxItem(Base):
+    """A candidate discovered by polling, awaiting your review (M5).
+
+    Polling inserts items as 'pending'. You 'admit' one (it gets ingested +
+    becomes a document) or 'skip' it. external_url is unique — the dedup key.
+    """
+
+    __tablename__ = "inbox_items"
+    __table_args__ = (UniqueConstraint("external_url", name="uq_inbox_external_url"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    source_id: Mapped[int | None] = mapped_column(
+        ForeignKey("sources.id", ondelete="SET NULL"), index=True
+    )
+    kind: Mapped[str] = mapped_column(String(8))  # 'pdf' | 'url' — how to ingest on admit
+    external_url: Mapped[str] = mapped_column(String(1024))
+    title: Mapped[str | None] = mapped_column(String(512))
+    published_date: Mapped[date | None] = mapped_column()
+    summary: Mapped[str | None] = mapped_column(Text)  # feed abstract, for triage
+    status: Mapped[str] = mapped_column(String(16), default="pending")  # pending|admitted|skipped
+    document_id: Mapped[int | None] = mapped_column(Integer)  # set when admitted
+    discovered_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+    source: Mapped["Source | None"] = relationship(back_populates="items")
+
+
 class Trace(Base):
     """One logged model call: tokens, cost and latency (M3).
 
