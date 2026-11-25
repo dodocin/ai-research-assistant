@@ -46,6 +46,8 @@ from radar.schemas import (
 )
 from radar.search.service import search_document
 from radar.sources.poll import poll_all
+from radar.tag import Tagger, get_tagger
+from radar.tag.service import try_tag_document
 
 app = FastAPI(title=settings.app_name, version="0.1.0")
 
@@ -64,6 +66,7 @@ SessionDep = Annotated[Session, Depends(get_session)]
 # deterministic fakes (no model download, no API key, no tokens spent).
 EmbedderDep = Annotated[Embedder, Depends(get_embedder)]
 ChatModelDep = Annotated[ChatModel, Depends(get_chat_model)]
+TaggerDep = Annotated[Tagger, Depends(get_tagger)]
 
 
 class Health(BaseModel):
@@ -82,8 +85,9 @@ def create_document(
     file: UploadFile,
     response: Response,
     session: SessionDep,
+    tagger: TaggerDep,
 ) -> Document:
-    """Upload a PDF. It's extracted page by page and stored.
+    """Upload a PDF. It's extracted page by page, stored, and tagged.
 
     Idempotent: re-uploading the same file returns the existing document
     (HTTP 200) instead of creating a duplicate (HTTP 201 on first ingest).
@@ -101,6 +105,8 @@ def create_document(
     except Exception as exc:  # malformed/unreadable PDF, etc.
         raise HTTPException(status_code=422, detail=f"Could not process PDF: {exc}") from exc
 
+    if result.created:
+        try_tag_document(session, result.document, tagger)  # best-effort
     response.status_code = 201 if result.created else 200
     return result.document
 
@@ -143,6 +149,16 @@ def get_document_file(document_id: int, session: SessionDep) -> FileResponse:
         raise HTTPException(status_code=404, detail="Stored file is missing.")
     filename = f"{document.title or 'document'}.pdf"
     return FileResponse(path, media_type="application/pdf", filename=filename)
+
+
+@app.post("/documents/{document_id}/tag", response_model=DocumentOut)
+def tag_document_endpoint(document_id: int, session: SessionDep, tagger: TaggerDep) -> Document:
+    """(Re)generate the summary and topic tags for a document."""
+    document = session.get(Document, document_id)
+    if document is None:
+        raise HTTPException(status_code=404, detail="Document not found.")
+    try_tag_document(session, document, tagger)
+    return document
 
 
 @app.post("/documents/{document_id}/index", response_model=IndexOut)
@@ -324,15 +340,17 @@ def list_inbox(session: SessionDep) -> Sequence[InboxItem]:
 
 
 @app.post("/inbox/{item_id}/admit", response_model=DocumentOut)
-def admit_endpoint(item_id: int, session: SessionDep) -> Document:
-    """Ingest a pending item into the library."""
+def admit_endpoint(item_id: int, session: SessionDep, tagger: TaggerDep) -> Document:
+    """Ingest a pending item into the library, then tag it."""
     item = session.get(InboxItem, item_id)
     if item is None:
         raise HTTPException(status_code=404, detail="Inbox item not found.")
     try:
-        return admit_item(session, item)
+        document = admit_item(session, item)
     except Exception as exc:  # network/parse failure
         raise HTTPException(status_code=502, detail=f"Could not admit item: {exc}") from exc
+    try_tag_document(session, document, tagger)  # best-effort
+    return document
 
 
 @app.post("/inbox/{item_id}/skip", response_model=InboxItemOut)

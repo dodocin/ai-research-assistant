@@ -14,6 +14,7 @@ from datetime import date, datetime
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
+    JSON,
     Boolean,
     DateTime,
     Float,
@@ -52,6 +53,10 @@ class Document(Base):
     # Where the raw original file is kept (the source of truth we never mutate).
     storage_path: Mapped[str] = mapped_column(String(1024))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # A cheap model fills these in after ingest (M5). JSON list of topic tags
+    # works on both Postgres and SQLite.
+    summary: Mapped[str | None] = mapped_column(Text)
+    tags: Mapped[list[str] | None] = mapped_column(JSON)
 
     pages: Mapped[list["Page"]] = relationship(
         back_populates="document",

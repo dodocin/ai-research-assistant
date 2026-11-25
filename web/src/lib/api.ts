@@ -14,6 +14,8 @@ export type DocumentSummary = {
   page_count: number;
   content_hash: string;
   created_at: string;
+  summary: string | null;
+  tags: string[] | null;
 };
 
 export type Citation = {

@@ -22,6 +22,8 @@ class DocumentOut(BaseModel):
     page_count: int
     content_hash: str
     created_at: datetime
+    summary: str | None
+    tags: list[str] | None
 
 
 class PageOut(BaseModel):

@@ -49,6 +49,12 @@ class Settings(BaseSettings):
     chat_max_tokens: int = 1024
     chat_search_k: int = 6  # passages retrieved and handed to the model as context
 
+    # Tagging & summaries (M5). A cheap model does this bulk, low-stakes work
+    # while the chat model stays reserved for grounded answers — cost routing.
+    tag_model: str = "claude-haiku-5-5"
+    tag_max_tokens: int = 400
+    tag_excerpt_chars: int = 6000  # how much of a document the tagger reads
+
     # The web reader (M4) runs on a different origin, so the browser needs the
     # API to allow it explicitly (CORS). Comma-separated or JSON list in env.
     cors_allow_origins: list[str] = ["http://localhost:3000"]

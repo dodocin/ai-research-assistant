@@ -201,6 +201,38 @@ def chat_eval(
 
 
 @app.command()
+def tag(
+    document_id: int | None = typer.Argument(
+        None, help="Document id to tag. Omit to tag all untagged documents."
+    ),
+    retag: bool = typer.Option(False, "--retag", help="Also re-tag already-tagged documents."),
+) -> None:
+    """Summarise and tag documents with the cheap model (needs ANTHROPIC_API_KEY)."""
+    from radar.db.models import Document
+    from radar.db.session import SessionLocal
+    from radar.tag import get_tagger
+    from radar.tag.service import tag_document
+
+    tagger = get_tagger()
+    with SessionLocal() as session:
+        if document_id is not None:
+            ids = [document_id]
+        else:
+            stmt = select(Document.id).order_by(Document.id)
+            if not retag:
+                stmt = stmt.where(Document.tags.is_(None))
+            ids = list(session.scalars(stmt))
+
+        for doc_id in ids:
+            document = session.get(Document, doc_id)
+            if document is None:
+                continue
+            tag_document(session, document, tagger)
+            typer.echo(f"Tagged #{doc_id}: {document.title!r} → {document.tags}")
+    typer.echo(f"Done — {len(ids)} document(s).")
+
+
+@app.command()
 def remove(document_id: int) -> None:
     """Remove a document from the library (returns any inbox item to pending)."""
     from radar.db.models import Document

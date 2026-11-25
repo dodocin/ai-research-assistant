@@ -36,6 +36,8 @@ from radar.embed.fake import FakeEmbedder
 from radar.llm import get_chat_model
 from radar.llm.fake import FakeChatModel
 from radar.main import app
+from radar.tag import get_tagger
+from radar.tag.fake import FakeTagger
 
 # ---------------------------------------------------------------------------
 # SQLite backend — non-vector tables only
@@ -80,6 +82,7 @@ def client(engine: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> I
             yield sess
 
     app.dependency_overrides[get_session] = override_get_session
+    app.dependency_overrides[get_tagger] = lambda: FakeTagger()
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
@@ -147,6 +150,7 @@ def pg_client(
     app.dependency_overrides[get_session] = override_get_session
     app.dependency_overrides[get_embedder] = lambda: FakeEmbedder()
     app.dependency_overrides[get_chat_model] = lambda: FakeChatModel()
+    app.dependency_overrides[get_tagger] = lambda: FakeTagger()
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
