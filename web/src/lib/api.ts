@@ -154,8 +154,44 @@ export type ThinkExchange = {
   id: number;
   document_id: number;
   mode: string;
-  questions: QuizQuestion[];
+  questions?: QuizQuestion[] | null;
+  prompt?: string | null;
 };
+
+export type ThinkMove = { move: string; quote: string };
+
+export type ThinkStep = {
+  reply: string;
+  pages: number[];
+  moves: ThinkMove[];
+  suggestion: string | null;
+  done: boolean;
+  strongest: string | null;
+  weakest: string | null;
+  round: number;
+};
+
+export async function respondThink(
+  exchangeId: number,
+  text: string,
+  stance?: string,
+): Promise<ThinkStep> {
+  const res = await fetch(`${API_BASE}/think/${exchangeId}/respond`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text, stance: stance ?? null }),
+  });
+  if (!res.ok) throw new Error(`Respond failed (${res.status})`);
+  return res.json();
+}
+
+export type MovesSummary = { counts: Record<string, number>; total: number };
+
+export async function getMovesSummary(): Promise<MovesSummary> {
+  const res = await fetch(`${API_BASE}/thinking-moves`, { cache: "no-store" });
+  if (!res.ok) throw new Error(`Load moves failed (${res.status})`);
+  return res.json();
+}
 
 export type QuizResult = {
   prompt: string;

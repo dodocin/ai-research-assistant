@@ -31,6 +31,7 @@ from radar.db.models import (
     Reflection,
     Source,
     ThinkExchange,
+    ThinkingMove,
 )
 from radar.db.session import get_session
 from radar.embed import Embedder, get_embedder
@@ -49,6 +50,7 @@ from radar.schemas import (
     DraftOut,
     InboxItemOut,
     IndexOut,
+    MovesSummaryOut,
     PersonaCreate,
     PersonaOut,
     PersonaUpdate,
@@ -63,6 +65,7 @@ from radar.schemas import (
     SourceOut,
     ThinkExchangeOut,
     ThinkRequest,
+    ThinkRespondRequest,
     UrlIngestRequest,
 )
 from radar.search.service import search_document
@@ -70,7 +73,16 @@ from radar.sources.poll import poll_all
 from radar.summary import get_or_create_reader_summary
 from radar.tag import Tagger, get_tagger
 from radar.tag.service import try_tag_document
-from radar.think import ThinkEngine, create_quiz, get_think_engine, grade_quiz
+from radar.think import (
+    ThinkEngine,
+    create_pushback,
+    create_quiz,
+    create_whatif,
+    get_think_engine,
+    grade_quiz,
+    respond,
+)
+from radar.think.base import MOVE_LABELS
 
 app = FastAPI(title=settings.app_name, version="0.1.0")
 
@@ -572,21 +584,39 @@ def think_endpoint(
     session: SessionDep,
     engine: ThinkEngineDep,
 ) -> ThinkExchangeOut:
-    """Start a Think exchange. Only 'quiz' is available until C3."""
+    """Start a Think exchange: quiz, what_if, or push_back."""
     document = session.get(Document, document_id)
     if document is None:
         raise HTTPException(status_code=404, detail="Document not found.")
-    if body.mode != "quiz":
-        raise HTTPException(status_code=400, detail="Only 'quiz' is available for now.")
-    exchange = create_quiz(session, document, engine)
-    raw_questions = cast("list[dict[str, Any]]", exchange.content["questions"])
-    questions = [
-        QuizQuestionOut(prompt=q["prompt"], options=q["options"], difficulty=q["difficulty"])
-        for q in raw_questions
-    ]
-    return ThinkExchangeOut(
-        id=exchange.id, document_id=document.id, mode="quiz", questions=questions
-    )
+
+    if body.mode == "quiz":
+        exchange = create_quiz(session, document, engine)
+        raw_questions = cast("list[dict[str, Any]]", exchange.content["questions"])
+        questions = [
+            QuizQuestionOut(prompt=q["prompt"], options=q["options"], difficulty=q["difficulty"])
+            for q in raw_questions
+        ]
+        return ThinkExchangeOut(
+            id=exchange.id, document_id=document.id, mode="quiz", questions=questions
+        )
+    if body.mode == "what_if":
+        exchange = create_whatif(session, document, engine)
+        return ThinkExchangeOut(
+            id=exchange.id,
+            document_id=document.id,
+            mode="what_if",
+            prompt=str(exchange.content.get("question", "")),
+        )
+    if body.mode == "push_back":
+        exchange = create_pushback(session, document, engine)
+        transcript = cast("list[dict[str, str]]", exchange.content["transcript"])
+        return ThinkExchangeOut(
+            id=exchange.id,
+            document_id=document.id,
+            mode="push_back",
+            prompt=transcript[0]["text"],
+        )
+    raise HTTPException(status_code=400, detail="mode must be quiz, what_if, or push_back.")
 
 
 @app.post("/think/{exchange_id}/grade")
@@ -598,3 +628,30 @@ def grade_endpoint(
     if exchange is None:
         raise HTTPException(status_code=404, detail="Exchange not found.")
     return grade_quiz(session, exchange, body.answers, body.confidences)
+
+
+@app.post("/think/{exchange_id}/respond")
+def respond_endpoint(
+    exchange_id: int,
+    body: ThinkRespondRequest,
+    session: SessionDep,
+    engine: ThinkEngineDep,
+) -> dict[str, object]:
+    """Continue a what_if or push_back exchange with the reader's input."""
+    exchange = session.get(ThinkExchange, exchange_id)
+    if exchange is None:
+        raise HTTPException(status_code=404, detail="Exchange not found.")
+    if exchange.mode not in ("what_if", "push_back"):
+        raise HTTPException(status_code=400, detail="This exchange isn't interactive.")
+    return respond(session, exchange, engine, body.text, body.stance)
+
+
+@app.get("/thinking-moves", response_model=MovesSummaryOut)
+def thinking_moves_summary(session: SessionDep) -> MovesSummaryOut:
+    """How often each thinking move shows up — a chart, never a score."""
+    counts = {label: 0 for label in MOVE_LABELS.values()}
+    for row in session.scalars(select(ThinkingMove)):
+        counts[MOVE_LABELS.get(row.move, row.move)] = (
+            counts.get(MOVE_LABELS.get(row.move, row.move), 0) + 1
+        )
+    return MovesSummaryOut(counts=counts, total=sum(counts.values()))

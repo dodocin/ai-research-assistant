@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from radar.config import settings
-from radar.db.models import Document, Page, ThinkExchange
+from radar.db.models import Document, Page, ThinkExchange, ThinkingMove
 from radar.llm.base import Passage
 from radar.think.base import ThinkEngine
 
@@ -37,6 +37,76 @@ def create_quiz(session: Session, document: Document, engine: ThinkEngine) -> Th
     session.commit()
     session.refresh(exchange)
     return exchange
+
+
+def create_whatif(session: Session, document: Document, engine: ThinkEngine) -> ThinkExchange:
+    wi = engine.what_if(_passages(session, document.id))
+    exchange = ThinkExchange(
+        document_id=document.id,
+        mode="what_if",
+        content={"assumption": wi.assumption, "question": wi.question},
+    )
+    session.add(exchange)
+    session.commit()
+    session.refresh(exchange)
+    return exchange
+
+
+def create_pushback(session: Session, document: Document, engine: ThinkEngine) -> ThinkExchange:
+    opening = engine.push_back_open(_passages(session, document.id))
+    exchange = ThinkExchange(
+        document_id=document.id,
+        mode="push_back",
+        content={"transcript": [{"role": "claude", "text": opening}], "round": 1},
+    )
+    session.add(exchange)
+    session.commit()
+    session.refresh(exchange)
+    return exchange
+
+
+def respond(
+    session: Session,
+    exchange: ThinkExchange,
+    engine: ThinkEngine,
+    text: str,
+    stance: str | None = None,
+) -> dict[str, Any]:
+    passages = _passages(session, exchange.document_id)
+    round_out = 1
+
+    if exchange.mode == "what_if":
+        question = str(exchange.content.get("question", ""))
+        step = engine.respond_what_if(passages, question, text)
+        exchange.state = {"prediction": text}
+    elif exchange.mode == "push_back":
+        transcript = cast("list[dict[str, str]]", exchange.content.get("transcript", []))
+        round_ = int(cast(int, exchange.content.get("round", 1)))
+        step = engine.respond_push_back(passages, transcript, text, stance, round_)
+        transcript = [
+            *transcript,
+            {"role": "reader", "text": text},
+            {"role": "claude", "text": step.reply},
+        ]
+        round_out = round_ + 1
+        exchange.content = {"transcript": transcript, "round": round_out}
+    else:
+        raise ValueError(f"Cannot respond to mode {exchange.mode!r}")
+
+    for m in step.moves:
+        session.add(ThinkingMove(exchange_id=exchange.id, move=m.move, quote=m.quote))
+    session.commit()
+
+    return {
+        "reply": step.reply,
+        "pages": step.pages,
+        "moves": [{"move": m.move, "quote": m.quote} for m in step.moves],
+        "suggestion": step.suggestion,
+        "done": step.done,
+        "strongest": step.strongest,
+        "weakest": step.weakest,
+        "round": round_out,
+    }
 
 
 def grade_quiz(

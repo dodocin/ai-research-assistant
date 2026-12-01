@@ -5,17 +5,29 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   gradeQuiz,
+  respondThink,
   startThink,
   type QuizGrade,
   type ThinkExchange,
+  type ThinkStep,
 } from "@/lib/api";
 
-// C2 ships quiz; what_if and push_back light up in C3.
-const MODES: { key: string; label: string; ready: boolean }[] = [
-  { key: "quiz", label: "Quiz", ready: true },
-  { key: "what_if", label: "What if", ready: false },
-  { key: "push_back", label: "Push back", ready: false },
+const MODES = [
+  { key: "quiz", label: "Quiz" },
+  { key: "what_if", label: "What if" },
+  { key: "push_back", label: "Push back" },
 ];
+
+const MOVE_LABELS: Record<string, string> = {
+  used_evidence: "used evidence",
+  spotted_assumption: "spotted an assumption",
+  considered_alternative: "considered an alternative",
+  traced_consequence: "traced a consequence",
+  made_connection: "made a connection",
+  changed_mind: "changed your mind",
+};
+
+type Turn = { role: "you" | "claude"; text: string; step?: ThinkStep };
 
 export function ThinkPanel({
   documentId,
@@ -24,22 +36,36 @@ export function ThinkPanel({
   documentId: number;
   onCite: (page: number) => void;
 }) {
+  const [mode, setMode] = useState<string | null>(null);
   const [exchange, setExchange] = useState<ThinkExchange | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // quiz
   const [answers, setAnswers] = useState<number[]>([]);
   const [confidences, setConfidences] = useState<(string | null)[]>([]);
   const [grade, setGrade] = useState<QuizGrade | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // dialogue (what_if / push_back)
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [input, setInput] = useState("");
+  const [stance, setStance] = useState("hold");
+  const [done, setDone] = useState(false);
 
-  async function start() {
+  async function start(m: string) {
+    setMode(m);
     setLoading(true);
     setError(null);
     setGrade(null);
+    setTurns([]);
+    setDone(false);
     try {
-      const ex = await startThink(documentId, "quiz");
+      const ex = await startThink(documentId, m);
       setExchange(ex);
-      setAnswers(Array(ex.questions.length).fill(-1));
-      setConfidences(Array(ex.questions.length).fill(null));
+      if (m === "quiz" && ex.questions) {
+        setAnswers(Array(ex.questions.length).fill(-1));
+        setConfidences(Array(ex.questions.length).fill(null));
+      } else {
+        setTurns([{ role: "claude", text: ex.prompt ?? "" }]);
+      }
     } catch (e) {
       setError(String(e));
     } finally {
@@ -47,11 +73,32 @@ export function ThinkPanel({
     }
   }
 
-  async function submit() {
+  async function submitQuiz() {
     if (!exchange) return;
     setLoading(true);
     try {
       setGrade(await gradeQuiz(exchange.id, answers, confidences));
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function send(text: string) {
+    const t = text.trim();
+    if (!exchange || loading) return;
+    if (t) setTurns((ts) => [...ts, { role: "you", text: t }]);
+    setInput("");
+    setLoading(true);
+    try {
+      const step = await respondThink(
+        exchange.id,
+        t,
+        mode === "push_back" ? stance : undefined,
+      );
+      setTurns((ts) => [...ts, { role: "claude", text: step.reply, step }]);
+      if (step.done) setDone(true);
     } catch (e) {
       setError(String(e));
     } finally {
@@ -67,35 +114,31 @@ export function ThinkPanel({
         {MODES.map((m) => (
           <button
             key={m.key}
-            disabled={!m.ready}
-            onClick={m.ready ? start : undefined}
+            onClick={() => start(m.key)}
             className={
-              m.ready
-                ? "bg-muted hover:bg-muted/70 rounded px-2.5 py-1 text-xs"
-                : "text-muted-foreground/50 rounded px-2.5 py-1 text-xs"
+              mode === m.key
+                ? "bg-primary text-primary-foreground rounded px-2.5 py-1 text-xs"
+                : "bg-muted hover:bg-muted/70 rounded px-2.5 py-1 text-xs"
             }
-            title={m.ready ? "" : "coming soon"}
           >
             {m.label}
-            {!m.ready && " · soon"}
           </button>
         ))}
       </div>
 
       {error && <p className="text-sm text-red-600">{error}</p>}
-
-      {!exchange && !loading && (
+      {!mode && (
         <p className="text-muted-foreground text-sm">
-          Active reading: answer questions grounded in the document, mark your
-          confidence, then see what you got and why — with the page it came from.
-          Pick <strong>Quiz</strong> to start.
+          Active reading: Claude asks, you think. Pick a mode — a quiz, a “what
+          if”, or a short push-back debate — grounded in this document.
         </p>
       )}
-      {loading && !grade && (
-        <p className="text-muted-foreground text-sm">Thinking up questions…</p>
+      {loading && turns.length === 0 && !grade && (
+        <p className="text-muted-foreground text-sm">Thinking…</p>
       )}
 
-      {exchange && (
+      {/* Quiz */}
+      {mode === "quiz" && exchange?.questions && (
         <div className="flex flex-col gap-4">
           {exchange.questions.map((q, i) => {
             const r = grade?.results[i];
@@ -134,7 +177,6 @@ export function ThinkPanel({
                     </button>
                   );
                 })}
-
                 {!grade && (
                   <div className="flex gap-1.5 pt-0.5">
                     <span className="text-muted-foreground text-xs">Confidence:</span>
@@ -157,7 +199,6 @@ export function ThinkPanel({
                     ))}
                   </div>
                 )}
-
                 {r && (
                   <p className="text-muted-foreground mt-0.5 text-xs">
                     {r.explanation}{" "}
@@ -174,9 +215,8 @@ export function ThinkPanel({
               </div>
             );
           })}
-
           {!grade ? (
-            <Button onClick={submit} disabled={!allAnswered || loading}>
+            <Button onClick={submitQuiz} disabled={!allAnswered || loading}>
               {loading ? "Grading…" : "Submit answers"}
             </Button>
           ) : (
@@ -184,9 +224,122 @@ export function ThinkPanel({
               <span className="text-sm font-medium">
                 Score: {grade.score}/{grade.total}
               </span>
-              <Button size="sm" variant="secondary" onClick={start}>
+              <Button size="sm" variant="secondary" onClick={() => start("quiz")}>
                 New quiz
               </Button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* what_if / push_back dialogue */}
+      {(mode === "what_if" || mode === "push_back") && (
+        <div className="flex flex-col gap-3">
+          {turns.map((t, i) => (
+            <div key={i} className="flex flex-col gap-1">
+              <p
+                className={
+                  t.role === "you"
+                    ? "bg-muted self-end rounded-lg px-3 py-2 text-sm"
+                    : "text-sm"
+                }
+              >
+                {t.text}
+              </p>
+              {t.step && (
+                <div className="flex flex-col gap-1">
+                  {t.step.pages.length > 0 && (
+                    <div className="flex flex-wrap gap-1">
+                      {t.step.pages.map((p, k) => (
+                        <button
+                          key={k}
+                          onClick={() => onCite(p)}
+                          className="text-primary text-xs hover:underline"
+                        >
+                          p.{p}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {t.step.moves.length > 0 && (
+                    <div className="flex flex-wrap gap-1">
+                      {t.step.moves.map((m, k) => (
+                        <span
+                          key={k}
+                          title={`“${m.quote}”`}
+                          className="rounded-full bg-green-500/15 px-2 py-0.5 text-xs text-green-700 dark:text-green-400"
+                        >
+                          ✓ {MOVE_LABELS[m.move] ?? m.move}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {t.step.suggestion && (
+                    <p className="text-muted-foreground text-xs">
+                      Try: {t.step.suggestion}
+                    </p>
+                  )}
+                  {t.step.done && t.step.strongest && (
+                    <div className="border-muted mt-1 border-l-2 pl-2 text-xs">
+                      <p>
+                        <strong>Strongest:</strong> {t.step.strongest}
+                      </p>
+                      <p>
+                        <strong>Weakest:</strong> {t.step.weakest}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          ))}
+
+          {!done && (
+            <div className="flex flex-col gap-2">
+              {mode === "push_back" && turns.length > 1 && (
+                <div className="flex gap-1.5">
+                  {[
+                    ["hold", "hold my view"],
+                    ["changed", "changed my mind"],
+                  ].map(([v, label]) => (
+                    <button
+                      key={v}
+                      onClick={() => setStance(v)}
+                      className={
+                        stance === v
+                          ? "bg-primary text-primary-foreground rounded px-2 py-0.5 text-xs"
+                          : "bg-muted text-muted-foreground rounded px-2 py-0.5 text-xs"
+                      }
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <textarea
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                rows={2}
+                placeholder={
+                  mode === "what_if"
+                    ? "Your prediction first…"
+                    : "Your response…"
+                }
+                className="border-input rounded-md border bg-transparent px-3 py-2 text-sm"
+              />
+              <div className="flex gap-2">
+                <Button size="sm" onClick={() => send(input)} disabled={loading || !input.trim()}>
+                  {loading ? "…" : mode === "what_if" ? "Share my prediction" : "Respond"}
+                </Button>
+                {mode === "what_if" && (
+                  <button
+                    onClick={() => send("")}
+                    className="text-muted-foreground text-xs hover:underline"
+                  >
+                    show me instead
+                  </button>
+                )}
+              </div>
             </div>
           )}
         </div>

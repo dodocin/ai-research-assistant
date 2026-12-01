@@ -114,12 +114,23 @@ class ThinkExchangeOut(BaseModel):
     id: int
     document_id: int
     mode: str
-    questions: list[QuizQuestionOut]
+    questions: list[QuizQuestionOut] | None = None  # quiz
+    prompt: str | None = None  # what_if question / push_back opening
 
 
 class QuizGradeRequest(BaseModel):
     answers: list[int]
     confidences: list[str] | None = None
+
+
+class ThinkRespondRequest(BaseModel):
+    text: str
+    stance: str | None = None  # push_back: "hold" | "changed"
+
+
+class MovesSummaryOut(BaseModel):
+    counts: dict[str, int]  # move -> how many times, across everything
+    total: int
 
 
 class PersonaOut(BaseModel):

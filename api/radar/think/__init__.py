@@ -4,15 +4,24 @@ from functools import lru_cache
 
 from radar.config import settings
 from radar.think.base import Quiz, QuizQuestion, ThinkEngine
-from radar.think.service import create_quiz, grade_quiz
+from radar.think.service import (
+    create_pushback,
+    create_quiz,
+    create_whatif,
+    grade_quiz,
+    respond,
+)
 
 __all__ = [
     "Quiz",
     "QuizQuestion",
     "ThinkEngine",
+    "create_pushback",
     "create_quiz",
-    "grade_quiz",
+    "create_whatif",
     "get_think_engine",
+    "grade_quiz",
+    "respond",
 ]
 
 

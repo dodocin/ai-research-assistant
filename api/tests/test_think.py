@@ -80,4 +80,52 @@ def test_think_endpoint_rejects_unknown_mode(
     doc_id = client.post("/documents", files={"file": ("a.pdf", pdf, "application/pdf")}).json()[
         "id"
     ]
-    assert client.post(f"/documents/{doc_id}/think", json={"mode": "what_if"}).status_code == 400
+    assert client.post(f"/documents/{doc_id}/think", json={"mode": "robot"}).status_code == 400
+
+
+def _doc_id(client: TestClient, make_pdf: Callable[[list[str]], bytes], text: str) -> int:
+    pdf = make_pdf([text])
+    return client.post("/documents", files={"file": ("a.pdf", pdf, "application/pdf")}).json()["id"]
+
+
+def test_what_if_flow_tags_moves(
+    client: TestClient, make_pdf: Callable[[list[str]], bytes]
+) -> None:
+    doc_id = _doc_id(client, make_pdf, "content about distributed consensus")
+    started = client.post(f"/documents/{doc_id}/think", json={"mode": "what_if"}).json()
+    assert started["mode"] == "what_if" and started["prompt"]  # a question, no answer
+
+    step = client.post(
+        f"/think/{started['id']}/respond",
+        json={"text": "I predict X, because page 1 shows the main claim."},
+    ).json()
+    assert step["done"] is True
+    assert any(m["move"] == "used_evidence" and m["quote"] for m in step["moves"])
+
+
+def test_push_back_runs_three_rounds_then_wraps_up(
+    client: TestClient, make_pdf: Callable[[list[str]], bytes]
+) -> None:
+    doc_id = _doc_id(client, make_pdf, "an argument about scaling laws")
+    eid = client.post(f"/documents/{doc_id}/think", json={"mode": "push_back"}).json()["id"]
+
+    r1 = client.post(
+        f"/think/{eid}/respond", json={"text": "I hold my view.", "stance": "hold"}
+    ).json()
+    assert r1["done"] is False
+    client.post(f"/think/{eid}/respond", json={"text": "still, because of the data."})
+    r3 = client.post(f"/think/{eid}/respond", json={"text": "ok, final round."}).json()
+    assert r3["done"] is True
+    assert r3["strongest"] is not None and r3["weakest"] is not None
+
+
+def test_thinking_moves_summary(client: TestClient, make_pdf: Callable[[list[str]], bytes]) -> None:
+    doc_id = _doc_id(client, make_pdf, "content")
+    started = client.post(f"/documents/{doc_id}/think", json={"mode": "what_if"}).json()
+    client.post(
+        f"/think/{started['id']}/respond",
+        json={"text": "because the evidence on page 1 shows it."},
+    )
+    summary = client.get("/thinking-moves").json()
+    assert summary["total"] >= 1
+    assert summary["counts"]["used evidence"] >= 1  # human label, aggregated

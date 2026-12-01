@@ -8,8 +8,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   draftReflection,
+  getMovesSummary,
   listInsights,
   starReflection,
+  type MovesSummary,
   type Reflection,
 } from "@/lib/api";
 
@@ -18,11 +20,15 @@ export default function Insights() {
   const [error, setError] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<number, string>>({});
   const [drafting, setDrafting] = useState<number | null>(null);
+  const [moves, setMoves] = useState<MovesSummary | null>(null);
 
   function refresh() {
     listInsights()
       .then(setItems)
       .catch((e) => setError(String(e)));
+    getMovesSummary()
+      .then(setMoves)
+      .catch(() => setMoves(null));
   }
   useEffect(refresh, []);
 
@@ -59,6 +65,32 @@ export default function Insights() {
         </div>
         {error && <p className="text-sm text-red-600">{error}</p>}
       </header>
+
+      {/* Thinking moves — a shape, not a score */}
+      {moves && moves.total > 0 && (
+        <section className="flex flex-col gap-2">
+          <h2 className="text-sm font-medium">Thinking moves you&apos;ve made</h2>
+          <div className="flex flex-col gap-1">
+            {Object.entries(moves.counts).map(([label, n]) => {
+              const max = Math.max(1, ...Object.values(moves.counts));
+              return (
+                <div key={label} className="flex items-center gap-2 text-xs">
+                  <span className="text-muted-foreground w-44 shrink-0 text-right">
+                    {label}
+                  </span>
+                  <div className="bg-muted h-3 flex-1 overflow-hidden rounded">
+                    <div
+                      className="bg-primary/60 h-full"
+                      style={{ width: `${(n / max) * 100}%` }}
+                    />
+                  </div>
+                  <span className="text-muted-foreground w-5">{n}</span>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {items === null && !error && (
         <p className="text-muted-foreground text-sm">Loading…</p>
