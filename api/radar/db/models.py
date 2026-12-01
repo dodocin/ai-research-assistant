@@ -189,6 +189,16 @@ class Reflection(Base):
     document: Mapped["Document"] = relationship()
 
 
+class Setting(Base):
+    """A small key→value store for user-editable app settings (M6), e.g. the
+    extra instructions that steer each Think mode's flavor."""
+
+    __tablename__ = "settings"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    value: Mapped[str] = mapped_column(Text)
+
+
 class Persona(Base):
     """A reader lens for summaries (M6), editable by the user. ``focus`` is the
     instruction that steers the summary; seeded with engineer/pm/executive but

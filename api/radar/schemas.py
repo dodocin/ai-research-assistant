@@ -134,6 +134,14 @@ class MovesSummaryOut(BaseModel):
     total: int
 
 
+class ThinkSetup(BaseModel):
+    """Editable extra instruction per Think mode (its flavor)."""
+
+    quiz: str = ""
+    what_if: str = ""
+    push_back: str = ""
+
+
 class PersonaOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

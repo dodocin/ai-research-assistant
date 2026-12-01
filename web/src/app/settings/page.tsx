@@ -12,6 +12,11 @@ import {
   updatePersona,
   type Persona,
 } from "@/lib/api";
+import {
+  getThinkSetup,
+  putThinkSetup,
+  type ThinkSetup,
+} from "@/lib/api";
 import { readGamification, writeGamification } from "@/lib/gamification";
 
 export default function Settings() {
@@ -22,14 +27,30 @@ export default function Settings() {
   const [nl, setNl] = useState("");
   const [nf, setNf] = useState("");
   const [game, setGame] = useState(false);
+  const [think, setThink] = useState<ThinkSetup | null>(null);
+  const [thinkSaved, setThinkSaved] = useState(false);
 
   function refresh() {
     listPersonas()
       .then(setPersonas)
       .catch((e) => setError(String(e)));
+    getThinkSetup()
+      .then(setThink)
+      .catch(() => setThink(null));
   }
   useEffect(refresh, []);
   useEffect(() => setGame(readGamification()), []);
+
+  async function saveThink() {
+    if (!think) return;
+    try {
+      setThink(await putThinkSetup(think));
+      setThinkSaved(true);
+      setTimeout(() => setThinkSaved(false), 1500);
+    } catch (e) {
+      setError(String(e));
+    }
+  }
 
   function toggleGame() {
     const next = !game;
@@ -105,6 +126,45 @@ export default function Settings() {
           </Button>
         </CardContent>
       </Card>
+
+      {/* Think setup — steer each learning mode */}
+      {think && (
+        <Card>
+          <CardContent className="flex flex-col gap-3 pt-4">
+            <div>
+              <p className="text-sm font-medium">Think setup</p>
+              <p className="text-muted-foreground text-sm">
+                Extra guidance for each learning mode, appended to the prompt — so
+                you steer the flavor (e.g. “favor intuition and reasoning over
+                recalling numbers”, or “keep what-ifs concrete”).
+              </p>
+            </div>
+            {(
+              [
+                ["quiz", "Quiz"],
+                ["what_if", "What if"],
+                ["push_back", "Push back"],
+              ] as const
+            ).map(([k, label]) => (
+              <label key={k} className="flex flex-col gap-1 text-sm">
+                <span className="text-muted-foreground text-xs">{label}</span>
+                <textarea
+                  value={think[k]}
+                  onChange={(e) => setThink({ ...think, [k]: e.target.value })}
+                  rows={2}
+                  className={input}
+                  placeholder="optional guidance…"
+                />
+              </label>
+            ))}
+            <div>
+              <Button size="sm" onClick={saveThink}>
+                {thinkSaved ? "Saved ✓" : "Save Think setup"}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       <section className="flex flex-col gap-3">
         {personas.map((p) => (

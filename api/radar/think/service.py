@@ -7,9 +7,37 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from radar.config import settings
-from radar.db.models import Document, Page, ThinkExchange, ThinkingMove
+from radar.db.models import Document, Page, Setting, ThinkExchange, ThinkingMove
 from radar.llm.base import Passage
 from radar.think.base import ThinkEngine
+
+THINK_MODES = ("quiz", "what_if", "push_back")
+
+
+def get_think_setup(session: Session) -> dict[str, str]:
+    """The editable extra instruction per Think mode (empty if unset)."""
+    rows = {s.key: s.value for s in session.scalars(select(Setting))}
+    return {m: rows.get(f"think.{m}", "") for m in THINK_MODES}
+
+
+def set_think_setup(session: Session, values: dict[str, str]) -> dict[str, str]:
+    for mode in THINK_MODES:
+        if mode not in values:
+            continue
+        key = f"think.{mode}"
+        row = session.get(Setting, key)
+        text = values[mode].strip()
+        if row is None:
+            session.add(Setting(key=key, value=text))
+        else:
+            row.value = text
+    session.commit()
+    return get_think_setup(session)
+
+
+def _guidance_for(session: Session, mode: str) -> str:
+    row = session.get(Setting, f"think.{mode}")
+    return row.value if row else ""
 
 
 def _passages(session: Session, document_id: int) -> list[Passage]:
@@ -30,7 +58,7 @@ def _passages(session: Session, document_id: int) -> list[Passage]:
 
 
 def create_quiz(session: Session, document: Document, engine: ThinkEngine) -> ThinkExchange:
-    quiz = engine.quiz(_passages(session, document.id))
+    quiz = engine.quiz(_passages(session, document.id), _guidance_for(session, "quiz"))
     content: dict[str, Any] = {"questions": [asdict(q) for q in quiz.questions]}
     exchange = ThinkExchange(document_id=document.id, mode="quiz", content=content)
     session.add(exchange)
@@ -40,7 +68,7 @@ def create_quiz(session: Session, document: Document, engine: ThinkEngine) -> Th
 
 
 def create_whatif(session: Session, document: Document, engine: ThinkEngine) -> ThinkExchange:
-    wi = engine.what_if(_passages(session, document.id))
+    wi = engine.what_if(_passages(session, document.id), _guidance_for(session, "what_if"))
     exchange = ThinkExchange(
         document_id=document.id,
         mode="what_if",
@@ -53,7 +81,9 @@ def create_whatif(session: Session, document: Document, engine: ThinkEngine) -> 
 
 
 def create_pushback(session: Session, document: Document, engine: ThinkEngine) -> ThinkExchange:
-    opening = engine.push_back_open(_passages(session, document.id))
+    opening = engine.push_back_open(
+        _passages(session, document.id), _guidance_for(session, "push_back")
+    )
     exchange = ThinkExchange(
         document_id=document.id,
         mode="push_back",

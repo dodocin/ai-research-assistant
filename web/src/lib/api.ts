@@ -198,6 +198,24 @@ export async function getMovesSummary(): Promise<MovesSummary> {
   return res.json();
 }
 
+export type ThinkSetup = { quiz: string; what_if: string; push_back: string };
+
+export async function getThinkSetup(): Promise<ThinkSetup> {
+  const res = await fetch(`${API_BASE}/think-setup`, { cache: "no-store" });
+  if (!res.ok) throw new Error(`Load Think setup failed (${res.status})`);
+  return res.json();
+}
+
+export async function putThinkSetup(body: ThinkSetup): Promise<ThinkSetup> {
+  const res = await fetch(`${API_BASE}/think-setup`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`Save Think setup failed (${res.status})`);
+  return res.json();
+}
+
 export type QuizResult = {
   prompt: string;
   chosen_index: number;

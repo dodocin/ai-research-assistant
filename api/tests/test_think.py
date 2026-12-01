@@ -144,3 +144,16 @@ def test_deep_read_requires_think_and_reflection(
     by_id = {d["id"]: d for d in client.get("/documents").json()}
     assert by_id[both]["deep_read"] is True
     assert by_id[only_think]["deep_read"] is False  # think but no reflection
+
+
+def test_think_setup_persists(client: TestClient) -> None:
+    # Defaults are empty.
+    assert client.get("/think-setup").json() == {"quiz": "", "what_if": "", "push_back": ""}
+
+    saved = client.put(
+        "/think-setup",
+        json={"quiz": "Favor intuition over recall.", "what_if": "", "push_back": ""},
+    ).json()
+    assert saved["quiz"] == "Favor intuition over recall."
+    # Reloads.
+    assert client.get("/think-setup").json()["quiz"] == "Favor intuition over recall."

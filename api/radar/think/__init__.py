@@ -8,8 +8,10 @@ from radar.think.service import (
     create_pushback,
     create_quiz,
     create_whatif,
+    get_think_setup,
     grade_quiz,
     respond,
+    set_think_setup,
 )
 
 __all__ = [
@@ -20,8 +22,10 @@ __all__ = [
     "create_quiz",
     "create_whatif",
     "get_think_engine",
+    "get_think_setup",
     "grade_quiz",
     "respond",
+    "set_think_setup",
 ]
 
 

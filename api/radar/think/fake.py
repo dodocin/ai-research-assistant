@@ -32,7 +32,7 @@ class FakeThinkEngine(ThinkEngine):
     def __init__(self) -> None:
         self.model_name = "fake-think"
 
-    def what_if(self, passages: list[Passage]) -> WhatIf:
+    def what_if(self, passages: list[Passage], extra: str = "") -> WhatIf:
         return WhatIf(
             assumption="the main claim holds in general",
             question="What if it only held in a narrow case — what would follow?",
@@ -49,7 +49,7 @@ class FakeThinkEngine(ThinkEngine):
             done=True,
         )
 
-    def push_back_open(self, passages: list[Passage]) -> str:
+    def push_back_open(self, passages: list[Passage], extra: str = "") -> str:
         return "Is the central claim actually supported by the evidence given?"
 
     def respond_push_back(
@@ -75,7 +75,7 @@ class FakeThinkEngine(ThinkEngine):
             weakest=("you didn't weigh the counter-case" if done else None),
         )
 
-    def quiz(self, passages: list[Passage]) -> Quiz:
+    def quiz(self, passages: list[Passage], extra: str = "") -> Quiz:
         page = passages[0].page_number if passages else 1
         questions = [
             QuizQuestion(

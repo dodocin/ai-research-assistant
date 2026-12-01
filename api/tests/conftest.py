@@ -36,6 +36,7 @@ from radar.db.models import (
     Persona,
     ReaderSummary,
     Reflection,
+    Setting,
     Source,
     ThinkExchange,
     ThinkingMove,
@@ -68,6 +69,7 @@ _SQLITE_TABLES = [
     Reflection.__table__,
     ThinkExchange.__table__,
     ThinkingMove.__table__,
+    Setting.__table__,
     Trace.__table__,
 ]
 

@@ -77,11 +77,14 @@ class ThinkEngine(ABC):
     model_name: str
 
     @abstractmethod
-    def quiz(self, passages: list[Passage]) -> Quiz:
-        """Generate grounded quiz questions with answer keys and cited explanations."""
+    def quiz(self, passages: list[Passage], extra: str = "") -> Quiz:
+        """Generate grounded quiz questions with answer keys and cited explanations.
+
+        ``extra`` is the user's editable guidance for this mode (its flavor).
+        """
 
     @abstractmethod
-    def what_if(self, passages: list[Passage]) -> WhatIf:
+    def what_if(self, passages: list[Passage], extra: str = "") -> WhatIf:
         """Pick a key assumption, change it, and ask what follows (no answer)."""
 
     @abstractmethod
@@ -89,7 +92,7 @@ class ThinkEngine(ABC):
         """Respond to the reader's prediction with cited evidence + their moves."""
 
     @abstractmethod
-    def push_back_open(self, passages: list[Passage]) -> str:
+    def push_back_open(self, passages: list[Passage], extra: str = "") -> str:
         """Open a short debate: a probing question about the argument."""
 
     @abstractmethod

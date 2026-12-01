@@ -1,0 +1,30 @@
+"""settings key-value table (M6)
+
+Revision ID: 0011
+Revises: 0010
+Create Date: 2026-11-30
+
+User-editable app settings — currently the extra instructions that steer each
+Think mode (quiz / what_if / push_back).
+"""
+
+import sqlalchemy as sa
+
+from alembic import op
+
+revision = "0011"
+down_revision = "0010"
+branch_labels = None
+depends_on = None
+
+
+def upgrade() -> None:
+    op.create_table(
+        "settings",
+        sa.Column("key", sa.String(length=64), primary_key=True),
+        sa.Column("value", sa.Text(), nullable=False),
+    )
+
+
+def downgrade() -> None:
+    op.drop_table("settings")

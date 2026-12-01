@@ -67,6 +67,7 @@ from radar.schemas import (
     ThinkExchangeOut,
     ThinkRequest,
     ThinkRespondRequest,
+    ThinkSetup,
     UrlIngestRequest,
 )
 from radar.search.service import search_document
@@ -80,8 +81,10 @@ from radar.think import (
     create_quiz,
     create_whatif,
     get_think_engine,
+    get_think_setup,
     grade_quiz,
     respond,
+    set_think_setup,
 )
 from radar.think.base import MOVE_LABELS
 
@@ -680,3 +683,15 @@ def thinking_moves_summary(session: SessionDep) -> MovesSummaryOut:
             counts.get(MOVE_LABELS.get(row.move, row.move), 0) + 1
         )
     return MovesSummaryOut(counts=counts, total=sum(counts.values()))
+
+
+@app.get("/think-setup", response_model=ThinkSetup)
+def get_think_setup_endpoint(session: SessionDep) -> ThinkSetup:
+    """The editable extra instructions that steer each Think mode."""
+    return ThinkSetup(**get_think_setup(session))
+
+
+@app.put("/think-setup", response_model=ThinkSetup)
+def put_think_setup_endpoint(body: ThinkSetup, session: SessionDep) -> ThinkSetup:
+    """Save the extra instructions per Think mode (shapes the quiz/what-if flavor)."""
+    return ThinkSetup(**set_think_setup(session, body.model_dump()))

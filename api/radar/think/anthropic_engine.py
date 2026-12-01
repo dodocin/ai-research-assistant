@@ -53,6 +53,11 @@ def _parse_json(raw: str) -> dict[str, Any]:
         return {}
 
 
+def _guidance(extra: str) -> str:
+    extra = extra.strip()
+    return f" Additional guidance from the reader (follow it): {extra}" if extra else ""
+
+
 class AnthropicThinkEngine(ThinkEngine):
     def __init__(
         self, api_key: str, model_name: str = "claude-opus-5-5", *, max_tokens: int = 2000
@@ -91,12 +96,13 @@ class AnthropicThinkEngine(ThinkEngine):
             weakest=(str(data["weakest"]) if data.get("weakest") else None),
         )
 
-    def what_if(self, passages: list[Passage]) -> WhatIf:
+    def what_if(self, passages: list[Passage], extra: str = "") -> WhatIf:
         data = self._json_call(
             "You run a 'what if' exercise on a document, using ONLY the passages. "
             "Identify one key assumption the piece rests on, change or relax it, and "
             "ask what would follow — as a question for the reader to answer. Do NOT "
-            'answer it. Reply with ONLY JSON: {"assumption": str, "question": str}.',
+            'answer it. Reply with ONLY JSON: {"assumption": str, "question": str}.'
+            + _guidance(extra),
             _passages_text(passages),
         )
         return WhatIf(
@@ -116,11 +122,12 @@ class AnthropicThinkEngine(ThinkEngine):
         )
         return self._step(data, done=True)
 
-    def push_back_open(self, passages: list[Passage]) -> str:
+    def push_back_open(self, passages: list[Passage], extra: str = "") -> str:
         data = self._json_call(
             "You start a short, respectful debate about a document's argument, using "
             "ONLY the passages. Ask ONE probing question about its logic, evidence, or "
-            'a hidden assumption. Do not answer it. Reply with ONLY JSON: {"reply": str}.',
+            'a hidden assumption. Do not answer it. Reply with ONLY JSON: {"reply": str}.'
+            + _guidance(extra),
             _passages_text(passages),
         )
         return str(data.get("reply", ""))
@@ -156,11 +163,11 @@ class AnthropicThinkEngine(ThinkEngine):
         )
         return self._step(data, done=final)
 
-    def quiz(self, passages: list[Passage]) -> Quiz:
+    def quiz(self, passages: list[Passage], extra: str = "") -> Quiz:
         kwargs: dict[str, Any] = {
             "model": self.model_name,
             "max_tokens": self._max_tokens,
-            "system": QUIZ_SYSTEM,
+            "system": QUIZ_SYSTEM + _guidance(extra),
             "output_config": {"effort": "medium"},
             "messages": [{"role": "user", "content": _passages_text(passages)}],
         }
