@@ -26,9 +26,12 @@ _MOVE_RULES = (
 QUIZ_SYSTEM = (
     "You write a quiz that tests whether a reader understood a document, using "
     "ONLY the provided passages. Write exactly 5 multiple-choice questions, each "
-    "with 4 options and exactly one correct answer. Span difficulties: some "
-    "recall, some understanding, some application. For each question give a short "
-    "explanation grounded in the passages and the page number it comes from. "
+    "with 4 options and exactly one correct answer. Favor meaning, reasoning, and "
+    "implications over recalling specific numbers, dates or figures — at most one "
+    "pure recall question; prefer 'understanding' (why/how) and 'application' "
+    "(apply the idea to a new case) questions that probe intuition about the "
+    "argument. For each question give a short explanation grounded in the "
+    "passages and the page number it comes from. "
     'Reply with ONLY JSON: {"questions": [{"prompt": str, "options": [str, str, '
     'str, str], "answer_index": int, "explanation": str, "page": int, '
     '"difficulty": "recall"|"understanding"|"application"}]}'

@@ -57,6 +57,10 @@ export function documentFileUrl(id: number): string {
   return `${API_BASE}/documents/${id}/file`;
 }
 
+export function documentExportUrl(id: number): string {
+  return `${API_BASE}/documents/${id}/export`;
+}
+
 export async function deleteDocument(id: number): Promise<void> {
   const res = await fetch(`${API_BASE}/documents/${id}`, { method: "DELETE" });
   if (!res.ok) throw new Error(`Remove failed (${res.status})`);

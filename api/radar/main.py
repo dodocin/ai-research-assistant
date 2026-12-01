@@ -35,6 +35,7 @@ from radar.db.models import (
 )
 from radar.db.session import get_session
 from radar.embed import Embedder, get_embedder
+from radar.export import document_markdown
 from radar.inbox import admit_item, pending_items, skip_item
 from radar.index.service import ensure_document_indexed, index_document
 from radar.ingest.service import ingest_pdf, ingest_url
@@ -203,6 +204,21 @@ def delete_document_endpoint(document_id: int, session: SessionDep) -> None:
     if document is None:
         raise HTTPException(status_code=404, detail="Document not found.")
     remove_document(session, document)
+
+
+@app.get("/documents/{document_id}/export")
+def export_document(document_id: int, session: SessionDep) -> Response:
+    """Export a document as Markdown (summary, reflection, moves, cited quotes)."""
+    document = session.get(Document, document_id)
+    if document is None:
+        raise HTTPException(status_code=404, detail="Document not found.")
+    md = document_markdown(session, document)
+    safe = "".join(c if c.isalnum() or c in " -_" else "" for c in (document.title or "document"))
+    return Response(
+        content=md,
+        media_type="text/markdown",
+        headers={"Content-Disposition": f'attachment; filename="{safe.strip()[:80]}.md"'},
+    )
 
 
 @app.get("/documents/{document_id}/file")

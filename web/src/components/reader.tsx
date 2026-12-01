@@ -11,6 +11,7 @@ import { TextReader } from "@/components/text-reader";
 import { ThinkPanel } from "@/components/think-panel";
 import {
   askQuestion,
+  documentExportUrl,
   documentFileUrl,
   getDocument,
   getReflection,
@@ -179,12 +180,19 @@ export function Reader({ documentId }: { documentId: number }) {
         <h1 className="truncate text-sm font-medium">
           {meta?.title ?? `Document #${documentId}`}
         </h1>
+        <a
+          href={documentExportUrl(documentId)}
+          className="text-muted-foreground hover:text-foreground ml-auto text-xs whitespace-nowrap"
+          title="Export as Markdown for Obsidian"
+        >
+          Export ↓
+        </a>
         {meta?.source?.startsWith("http") && (
           <a
             href={meta.source}
             target="_blank"
             rel="noreferrer"
-            className="text-muted-foreground hover:text-foreground ml-auto text-xs whitespace-nowrap"
+            className="text-muted-foreground hover:text-foreground text-xs whitespace-nowrap"
           >
             Open original ↗
           </a>
