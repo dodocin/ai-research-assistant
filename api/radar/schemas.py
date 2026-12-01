@@ -98,6 +98,30 @@ class DraftOut(BaseModel):
     draft: str
 
 
+class ThinkRequest(BaseModel):
+    mode: str  # quiz (what_if | push_back arrive in C3)
+
+
+class QuizQuestionOut(BaseModel):
+    """A quiz question as shown to the reader — no answer revealed."""
+
+    prompt: str
+    options: list[str]
+    difficulty: str
+
+
+class ThinkExchangeOut(BaseModel):
+    id: int
+    document_id: int
+    mode: str
+    questions: list[QuizQuestionOut]
+
+
+class QuizGradeRequest(BaseModel):
+    answers: list[int]
+    confidences: list[str] | None = None
+
+
 class PersonaOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

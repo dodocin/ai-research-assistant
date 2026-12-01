@@ -12,7 +12,7 @@ Search (M2) and chat (M3) mount here as those milestones land.
 import json
 from collections.abc import Iterator, Sequence
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any, cast
 
 from fastapi import Depends, FastAPI, HTTPException, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -30,6 +30,7 @@ from radar.db.models import (
     ReaderSummary,
     Reflection,
     Source,
+    ThinkExchange,
 )
 from radar.db.session import get_session
 from radar.embed import Embedder, get_embedder
@@ -52,12 +53,16 @@ from radar.schemas import (
     PersonaOut,
     PersonaUpdate,
     PollResult,
+    QuizGradeRequest,
+    QuizQuestionOut,
     ReaderSummaryOut,
     ReflectionOut,
     ReflectionRequest,
     SearchHitOut,
     SourceCreate,
     SourceOut,
+    ThinkExchangeOut,
+    ThinkRequest,
     UrlIngestRequest,
 )
 from radar.search.service import search_document
@@ -65,6 +70,7 @@ from radar.sources.poll import poll_all
 from radar.summary import get_or_create_reader_summary
 from radar.tag import Tagger, get_tagger
 from radar.tag.service import try_tag_document
+from radar.think import ThinkEngine, create_quiz, get_think_engine, grade_quiz
 
 app = FastAPI(title=settings.app_name, version="0.1.0")
 
@@ -84,6 +90,7 @@ SessionDep = Annotated[Session, Depends(get_session)]
 EmbedderDep = Annotated[Embedder, Depends(get_embedder)]
 ChatModelDep = Annotated[ChatModel, Depends(get_chat_model)]
 TaggerDep = Annotated[Tagger, Depends(get_tagger)]
+ThinkEngineDep = Annotated[ThinkEngine, Depends(get_think_engine)]
 
 
 class Health(BaseModel):
@@ -553,3 +560,41 @@ def draft_from_reflection(
     if row is None:
         raise HTTPException(status_code=404, detail="Reflection not found.")
     return DraftOut(draft=chat_model.draft_from_reflection(row.text))
+
+
+# --- Think modes (M6): quiz (C1) -----------------------------------------
+
+
+@app.post("/documents/{document_id}/think", response_model=ThinkExchangeOut)
+def think_endpoint(
+    document_id: int,
+    body: ThinkRequest,
+    session: SessionDep,
+    engine: ThinkEngineDep,
+) -> ThinkExchangeOut:
+    """Start a Think exchange. Only 'quiz' is available until C3."""
+    document = session.get(Document, document_id)
+    if document is None:
+        raise HTTPException(status_code=404, detail="Document not found.")
+    if body.mode != "quiz":
+        raise HTTPException(status_code=400, detail="Only 'quiz' is available for now.")
+    exchange = create_quiz(session, document, engine)
+    raw_questions = cast("list[dict[str, Any]]", exchange.content["questions"])
+    questions = [
+        QuizQuestionOut(prompt=q["prompt"], options=q["options"], difficulty=q["difficulty"])
+        for q in raw_questions
+    ]
+    return ThinkExchangeOut(
+        id=exchange.id, document_id=document.id, mode="quiz", questions=questions
+    )
+
+
+@app.post("/think/{exchange_id}/grade")
+def grade_endpoint(
+    exchange_id: int, body: QuizGradeRequest, session: SessionDep
+) -> dict[str, object]:
+    """Grade a quiz: per-question correctness with cited explanations, plus score."""
+    exchange = session.get(ThinkExchange, exchange_id)
+    if exchange is None:
+        raise HTTPException(status_code=404, detail="Exchange not found.")
+    return grade_quiz(session, exchange, body.answers, body.confidences)

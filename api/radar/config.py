@@ -58,6 +58,11 @@ class Settings(BaseSettings):
     # Reader-specific summaries (M6): how much of a document to summarize.
     summary_excerpt_chars: int = 12000
 
+    # Think modes (M6): Claude for everything here (grounding matters).
+    think_model: str = "claude-opus-5-5"
+    think_max_tokens: int = 2000
+    think_passages_chars: int = 12000
+
     # The web reader (M4) runs on a different origin, so the browser needs the
     # API to allow it explicitly (CORS). Comma-separated or JSON list in env.
     cors_allow_origins: list[str] = ["http://localhost:3000"]

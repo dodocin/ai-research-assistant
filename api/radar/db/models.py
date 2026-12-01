@@ -223,6 +223,51 @@ class ReaderSummary(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class ThinkExchange(Base):
+    """One active-reading exchange on a document (M6): quiz, what_if, push_back.
+
+    ``content`` holds the generated material (questions + keys, a scenario, or a
+    debate transcript) and ``state`` the reader's inputs/answers — both JSON so
+    each mode can shape its own payload. ``score`` is set for graded quizzes.
+    """
+
+    __tablename__ = "think_exchanges"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    document_id: Mapped[int] = mapped_column(
+        ForeignKey("documents.id", ondelete="CASCADE"), index=True
+    )
+    mode: Mapped[str] = mapped_column(String(16))  # quiz | what_if | push_back
+    content: Mapped[dict[str, object]] = mapped_column(JSON)
+    state: Mapped[dict[str, object] | None] = mapped_column(JSON)
+    score: Mapped[int | None] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    moves: Mapped[list["ThinkingMove"]] = relationship(
+        back_populates="exchange", cascade="all, delete-orphan"
+    )
+
+
+class ThinkingMove(Base):
+    """A thinking move the reader made, justified by their own quoted words (M6).
+
+    Fixed vocabulary of moves; each row must quote the words that earned it. A
+    chart over these (never a score) is the only "game" surface by default.
+    """
+
+    __tablename__ = "thinking_moves"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    exchange_id: Mapped[int] = mapped_column(
+        ForeignKey("think_exchanges.id", ondelete="CASCADE"), index=True
+    )
+    move: Mapped[str] = mapped_column(String(32))
+    quote: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    exchange: Mapped["ThinkExchange"] = relationship(back_populates="moves")
+
+
 class Trace(Base):
     """One logged model call: tokens, cost and latency (M3).
 

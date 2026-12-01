@@ -37,6 +37,8 @@ from radar.db.models import (
     ReaderSummary,
     Reflection,
     Source,
+    ThinkExchange,
+    ThinkingMove,
     Trace,
 )
 from radar.db.session import get_session
@@ -47,6 +49,8 @@ from radar.llm.fake import FakeChatModel
 from radar.main import app
 from radar.tag import get_tagger
 from radar.tag.fake import FakeTagger
+from radar.think import get_think_engine
+from radar.think.fake import FakeThinkEngine
 
 # ---------------------------------------------------------------------------
 # SQLite backend — non-vector tables only
@@ -62,6 +66,8 @@ _SQLITE_TABLES = [
     ReaderSummary.__table__,
     Persona.__table__,
     Reflection.__table__,
+    ThinkExchange.__table__,
+    ThinkingMove.__table__,
     Trace.__table__,
 ]
 
@@ -98,6 +104,7 @@ def client(engine: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> I
     app.dependency_overrides[get_embedder] = lambda: FakeEmbedder()
     app.dependency_overrides[get_chat_model] = lambda: FakeChatModel()
     app.dependency_overrides[get_tagger] = lambda: FakeTagger()
+    app.dependency_overrides[get_think_engine] = lambda: FakeThinkEngine()
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
@@ -166,6 +173,7 @@ def pg_client(
     app.dependency_overrides[get_embedder] = lambda: FakeEmbedder()
     app.dependency_overrides[get_chat_model] = lambda: FakeChatModel()
     app.dependency_overrides[get_tagger] = lambda: FakeTagger()
+    app.dependency_overrides[get_think_engine] = lambda: FakeThinkEngine()
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
