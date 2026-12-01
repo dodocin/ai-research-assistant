@@ -70,6 +70,10 @@ class FakeChatModel(ChatModel):
         # The lens text is echoed so tests can tell distinct personas apart.
         return self._grounded(f"[{lens}] {span}", [citation], False)
 
+    def draft_from_reflection(self, reflection: str) -> str:
+        # Keeps the user's words exactly (the benchmark for the real model too).
+        return reflection.strip()
+
     def answer_stream(self, question: str, passages: list[Passage]) -> Iterator[StreamEvent]:
         answer = self.answer(question, passages)
         # Emit the text in a couple of chunks to exercise streaming consumers.

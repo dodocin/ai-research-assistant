@@ -79,6 +79,25 @@ class ChatCitationOut(BaseModel):
     quoted_text: str
 
 
+class ReflectionRequest(BaseModel):
+    text: str
+
+
+class ReflectionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    document_id: int
+    document_title: str | None = None
+    text: str
+    starred: bool
+    updated_at: datetime
+
+
+class DraftOut(BaseModel):
+    draft: str
+
+
 class PersonaOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

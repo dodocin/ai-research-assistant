@@ -22,7 +22,12 @@ from radar.llm.base import (
     Usage,
 )
 from radar.llm.pricing import cost_usd
-from radar.llm.prompt import SYSTEM_PROMPT, build_user_content, summary_system_prompt
+from radar.llm.prompt import (
+    DRAFT_SYSTEM_PROMPT,
+    SYSTEM_PROMPT,
+    build_user_content,
+    summary_system_prompt,
+)
 
 
 class AnthropicChatModel(ChatModel):
@@ -91,6 +96,17 @@ class AnthropicChatModel(ChatModel):
         response = self._client.messages.create(**kwargs)
         latency_ms = int((time.monotonic() - started) * 1000)
         return self._parse(response.content, response.usage, passages, latency_ms)
+
+    def draft_from_reflection(self, reflection: str) -> str:
+        kwargs: dict[str, Any] = {
+            "model": self.model_name,
+            "max_tokens": self._max_tokens,
+            "system": DRAFT_SYSTEM_PROMPT,
+            "output_config": {"effort": self._effort},
+            "messages": [{"role": "user", "content": reflection}],
+        }
+        response = self._client.messages.create(**kwargs)
+        return "".join(b.text for b in response.content if b.type == "text").strip()
 
     def answer_stream(self, question: str, passages: list[Passage]) -> Iterator[StreamEvent]:
         started = time.monotonic()

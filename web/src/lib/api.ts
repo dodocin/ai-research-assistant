@@ -142,6 +142,56 @@ export async function getSummary(
   return res.json();
 }
 
+export type Reflection = {
+  id: number;
+  document_id: number;
+  document_title: string | null;
+  text: string;
+  starred: boolean;
+  updated_at: string;
+};
+
+export async function getReflection(id: number): Promise<Reflection | null> {
+  const res = await fetch(`${API_BASE}/documents/${id}/reflection`, {
+    cache: "no-store",
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Load reflection failed (${res.status})`);
+  return res.json();
+}
+
+export async function putReflection(
+  id: number,
+  text: string,
+): Promise<Reflection | null> {
+  const res = await fetch(`${API_BASE}/documents/${id}/reflection`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text }),
+  });
+  if (res.status === 404) return null; // empty text clears it
+  if (!res.ok) throw new Error(`Save reflection failed (${res.status})`);
+  return res.json();
+}
+
+export async function listInsights(): Promise<Reflection[]> {
+  const res = await fetch(`${API_BASE}/insights`, { cache: "no-store" });
+  if (!res.ok) throw new Error(`Load insights failed (${res.status})`);
+  return res.json();
+}
+
+export async function starReflection(id: number): Promise<Reflection> {
+  const res = await fetch(`${API_BASE}/reflections/${id}/star`, { method: "POST" });
+  if (!res.ok) throw new Error(`Star failed (${res.status})`);
+  return res.json();
+}
+
+export async function draftReflection(id: number): Promise<string> {
+  const res = await fetch(`${API_BASE}/reflections/${id}/draft`, { method: "POST" });
+  if (!res.ok) throw new Error(`Draft failed (${res.status})`);
+  return (await res.json()).draft;
+}
+
 export async function askQuestion(
   id: number,
   question: string,

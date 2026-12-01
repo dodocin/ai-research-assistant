@@ -23,7 +23,14 @@ from sqlalchemy.orm import Session
 
 from radar.chat.service import answer_question, stream_answer
 from radar.config import settings
-from radar.db.models import Document, InboxItem, Persona, ReaderSummary, Source
+from radar.db.models import (
+    Document,
+    InboxItem,
+    Persona,
+    ReaderSummary,
+    Reflection,
+    Source,
+)
 from radar.db.session import get_session
 from radar.embed import Embedder, get_embedder
 from radar.inbox import admit_item, pending_items, skip_item
@@ -38,6 +45,7 @@ from radar.schemas import (
     ChatRequest,
     DocumentDetail,
     DocumentOut,
+    DraftOut,
     InboxItemOut,
     IndexOut,
     PersonaCreate,
@@ -45,6 +53,8 @@ from radar.schemas import (
     PersonaUpdate,
     PollResult,
     ReaderSummaryOut,
+    ReflectionOut,
+    ReflectionRequest,
     SearchHitOut,
     SourceCreate,
     SourceOut,
@@ -460,3 +470,86 @@ def skip_endpoint(item_id: int, session: SessionDep) -> InboxItem:
         raise HTTPException(status_code=404, detail="Inbox item not found.")
     skip_item(session, item)
     return item
+
+
+# --- Reflections & insights (M6) -----------------------------------------
+
+
+def _reflection_out(session: Session, r: Reflection) -> ReflectionOut:
+    doc = session.get(Document, r.document_id)
+    return ReflectionOut(
+        id=r.id,
+        document_id=r.document_id,
+        document_title=doc.title if doc else None,
+        text=r.text,
+        starred=r.starred,
+        updated_at=r.updated_at,
+    )
+
+
+@app.get("/documents/{document_id}/reflection", response_model=ReflectionOut)
+def get_reflection(document_id: int, session: SessionDep) -> ReflectionOut:
+    """The reader's note for a document, if any."""
+    row = session.scalar(select(Reflection).where(Reflection.document_id == document_id))
+    if row is None:
+        raise HTTPException(status_code=404, detail="No reflection yet.")
+    return _reflection_out(session, row)
+
+
+@app.put("/documents/{document_id}/reflection", response_model=ReflectionOut)
+def put_reflection(
+    document_id: int, body: ReflectionRequest, response: Response, session: SessionDep
+) -> ReflectionOut:
+    """Save (upsert) the reader's note for a document. Empty text deletes it."""
+    document = session.get(Document, document_id)
+    if document is None:
+        raise HTTPException(status_code=404, detail="Document not found.")
+    row = session.scalar(select(Reflection).where(Reflection.document_id == document_id))
+    text = body.text.strip()
+
+    if not text:
+        if row is not None:
+            session.delete(row)
+            session.commit()
+        raise HTTPException(status_code=404, detail="No reflection.")
+
+    if row is None:
+        row = Reflection(document_id=document_id, text=text)
+        session.add(row)
+        response.status_code = 201
+    else:
+        row.text = text
+    session.commit()
+    session.refresh(row)
+    return _reflection_out(session, row)
+
+
+@app.get("/insights", response_model=list[ReflectionOut])
+def list_insights(session: SessionDep) -> list[ReflectionOut]:
+    """All reflections, newest first — the Insights page."""
+    rows = session.scalars(
+        select(Reflection).order_by(Reflection.updated_at.desc(), Reflection.id.desc())
+    ).all()
+    return [_reflection_out(session, r) for r in rows]
+
+
+@app.post("/reflections/{reflection_id}/star", response_model=ReflectionOut)
+def toggle_reflection_star(reflection_id: int, session: SessionDep) -> ReflectionOut:
+    row = session.get(Reflection, reflection_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Reflection not found.")
+    row.starred = not row.starred
+    session.commit()
+    session.refresh(row)
+    return _reflection_out(session, row)
+
+
+@app.post("/reflections/{reflection_id}/draft", response_model=DraftOut)
+def draft_from_reflection(
+    reflection_id: int, session: SessionDep, chat_model: ChatModelDep
+) -> DraftOut:
+    """Lightly polish a reflection into a short draft post (keeps the reader's words)."""
+    row = session.get(Reflection, reflection_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Reflection not found.")
+    return DraftOut(draft=chat_model.draft_from_reflection(row.text))

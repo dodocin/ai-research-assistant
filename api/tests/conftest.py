@@ -35,6 +35,7 @@ from radar.db.models import (
     Page,
     Persona,
     ReaderSummary,
+    Reflection,
     Source,
     Trace,
 )
@@ -60,6 +61,7 @@ _SQLITE_TABLES = [
     InboxItem.__table__,
     ReaderSummary.__table__,
     Persona.__table__,
+    Reflection.__table__,
     Trace.__table__,
 ]
 
@@ -93,6 +95,8 @@ def client(engine: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> I
             yield sess
 
     app.dependency_overrides[get_session] = override_get_session
+    app.dependency_overrides[get_embedder] = lambda: FakeEmbedder()
+    app.dependency_overrides[get_chat_model] = lambda: FakeChatModel()
     app.dependency_overrides[get_tagger] = lambda: FakeTagger()
     with TestClient(app) as test_client:
         yield test_client

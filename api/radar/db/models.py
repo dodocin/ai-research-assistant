@@ -165,6 +165,30 @@ class InboxItem(Base):
     source: Mapped["Source | None"] = relationship(back_populates="items")
 
 
+class Reflection(Base):
+    """The reader's own "What changes for me?" note per document (M6).
+
+    One per document. Starrable, and the raw material for the Insights page and
+    Obsidian export. This is the user's words — the app never overwrites them.
+    """
+
+    __tablename__ = "reflections"
+    __table_args__ = (UniqueConstraint("document_id", name="uq_reflections_document"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    document_id: Mapped[int] = mapped_column(
+        ForeignKey("documents.id", ondelete="CASCADE"), index=True
+    )
+    text: Mapped[str] = mapped_column(Text)
+    starred: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+    document: Mapped["Document"] = relationship()
+
+
 class Persona(Base):
     """A reader lens for summaries (M6), editable by the user. ``focus`` is the
     instruction that steers the summary; seeded with engineer/pm/executive but

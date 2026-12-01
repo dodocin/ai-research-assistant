@@ -87,3 +87,7 @@ class ChatModel(ABC):
     @abstractmethod
     def summarize(self, focus: str, passages: list[Passage]) -> GroundedAnswer:
         """Summarize the passages through a reader lens (``focus``), with citations."""
+
+    @abstractmethod
+    def draft_from_reflection(self, reflection: str) -> str:
+        """Lightly polish the reader's reflection into a short draft (their words)."""

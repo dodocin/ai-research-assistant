@@ -12,8 +12,10 @@ import {
   askQuestion,
   documentFileUrl,
   getDocument,
+  getReflection,
   getSummary,
   listPersonas,
+  putReflection,
   type ChatAnswer,
   type DocumentDetail,
   type Persona,
@@ -49,6 +51,9 @@ export function Reader({ documentId }: { documentId: number }) {
   const [summaryPersona, setSummaryPersona] = useState<string | null>(null);
   const [summaryLoading, setSummaryLoading] = useState(false);
   const [personas, setPersonas] = useState<Persona[]>([]);
+  const [reflection, setReflection] = useState("");
+  const [reflectionSaved, setReflectionSaved] = useState(false);
+  const [showReflection, setShowReflection] = useState(false);
 
   const pdfPaneRef = useRef<HTMLDivElement>(null);
   const fileUrl = useMemo(() => documentFileUrl(documentId), [documentId]);
@@ -60,6 +65,27 @@ export function Reader({ documentId }: { documentId: number }) {
       .then(setPersonas)
       .catch(() => setPersonas([]));
   }, []);
+
+  useEffect(() => {
+    getReflection(documentId)
+      .then((r) => {
+        if (r) {
+          setReflection(r.text);
+          setShowReflection(true);
+        }
+      })
+      .catch(() => {});
+  }, [documentId]);
+
+  async function saveReflection() {
+    try {
+      await putReflection(documentId, reflection);
+      setReflectionSaved(true);
+      setTimeout(() => setReflectionSaved(false), 1500);
+    } catch {
+      /* ignore */
+    }
+  }
 
   useEffect(() => {
     getDocument(documentId)
@@ -326,6 +352,36 @@ export function Reader({ documentId }: { documentId: number }) {
             <Button onClick={send} disabled={loading || !question.trim()}>
               Ask
             </Button>
+          </div>
+
+          {/* Optional reflection — "What changes for me?" */}
+          <div className="border-t p-3">
+            {!showReflection ? (
+              <button
+                onClick={() => setShowReflection(true)}
+                className="text-muted-foreground hover:text-foreground text-xs"
+              >
+                + What changes for me?
+              </button>
+            ) : (
+              <div className="flex flex-col gap-2">
+                <span className="text-muted-foreground text-xs">
+                  What changes for me?
+                </span>
+                <textarea
+                  value={reflection}
+                  onChange={(e) => setReflection(e.target.value)}
+                  rows={2}
+                  placeholder="Your take — saved with this document…"
+                  className="border-input focus-visible:ring-ring rounded-md border bg-transparent px-3 py-2 text-sm outline-none focus-visible:ring-2"
+                />
+                <div>
+                  <Button size="sm" variant="secondary" onClick={saveReflection}>
+                    {reflectionSaved ? "Saved ✓" : "Save note"}
+                  </Button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>

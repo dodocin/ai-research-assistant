@@ -50,6 +50,13 @@ def build_user_content(question: str, passages: list[Passage]) -> list[dict[str,
 
 # Reader-specific summaries (M6): same grounding/citation rules, different lens.
 # The ``focus`` text comes from the user-editable Persona (see radar/persona.py).
+DRAFT_SYSTEM_PROMPT = (
+    "You lightly polish a reader's personal reflection into a short draft post they "
+    "could publish. Keep THEIR words, voice, and claims — fix only grammar and flow. "
+    "Do not add new ideas, invent facts, or inflate. Return only the draft text."
+)
+
+
 def summary_system_prompt(focus: str) -> str:
     return (
         "You summarize a document for a specific reader using ONLY the provided "
