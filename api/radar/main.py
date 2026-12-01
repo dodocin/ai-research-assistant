@@ -18,19 +18,20 @@ from fastapi import Depends, FastAPI, HTTPException, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from radar.chat.service import answer_question, stream_answer
 from radar.config import settings
-from radar.db.models import Document, InboxItem, Source
+from radar.db.models import Document, InboxItem, Persona, ReaderSummary, Source
 from radar.db.session import get_session
 from radar.embed import Embedder, get_embedder
 from radar.inbox import admit_item, pending_items, skip_item
 from radar.index.service import ensure_document_indexed, index_document
-from radar.ingest.service import ingest_pdf
+from radar.ingest.service import ingest_pdf, ingest_url
 from radar.library import remove_document
 from radar.llm import ChatModel, get_chat_model
+from radar.persona import get_persona, list_personas
 from radar.schemas import (
     ChatAnswerOut,
     ChatCitationOut,
@@ -39,13 +40,19 @@ from radar.schemas import (
     DocumentOut,
     InboxItemOut,
     IndexOut,
+    PersonaCreate,
+    PersonaOut,
+    PersonaUpdate,
     PollResult,
+    ReaderSummaryOut,
     SearchHitOut,
     SourceCreate,
     SourceOut,
+    UrlIngestRequest,
 )
 from radar.search.service import search_document
 from radar.sources.poll import poll_all
+from radar.summary import get_or_create_reader_summary
 from radar.tag import Tagger, get_tagger
 from radar.tag.service import try_tag_document
 
@@ -104,6 +111,28 @@ def create_document(
         result = ingest_pdf(session, data, source=filename)
     except Exception as exc:  # malformed/unreadable PDF, etc.
         raise HTTPException(status_code=422, detail=f"Could not process PDF: {exc}") from exc
+
+    if result.created:
+        try_tag_document(session, result.document, tagger)  # best-effort
+    response.status_code = 201 if result.created else 200
+    return result.document
+
+
+@app.post("/documents/by-url", response_model=DocumentOut)
+def add_document_by_url(
+    body: UrlIngestRequest,
+    response: Response,
+    session: SessionDep,
+    tagger: TaggerDep,
+) -> Document:
+    """Add one document from a link (arXiv, a direct PDF, or an article)."""
+    url = body.url.strip()
+    if not url.startswith(("http://", "https://")):
+        raise HTTPException(status_code=400, detail="Provide an http(s) URL.")
+    try:
+        result = ingest_url(session, url)
+    except Exception as exc:
+        raise HTTPException(status_code=422, detail=f"Could not add that link: {exc}") from exc
 
     if result.created:
         try_tag_document(session, result.document, tagger)  # best-effort
@@ -201,6 +230,76 @@ def search_endpoint(
     ensure_document_indexed(session, document, embedder)
     hits = search_document(session, document_id, q, embedder, k=k or settings.search_default_k)
     return [SearchHitOut.model_validate(hit) for hit in hits]
+
+
+@app.get("/documents/{document_id}/summary", response_model=ReaderSummaryOut)
+def summary_endpoint(
+    document_id: int,
+    persona: str,
+    session: SessionDep,
+    chat_model: ChatModelDep,
+    refresh: bool = False,
+) -> ReaderSummaryOut:
+    """A grounded summary of the document for a reader persona (cached)."""
+    document = session.get(Document, document_id)
+    if document is None:
+        raise HTTPException(status_code=404, detail="Document not found.")
+    if get_persona(session, persona) is None:
+        raise HTTPException(status_code=400, detail=f"Unknown persona: {persona}")
+    row = get_or_create_reader_summary(session, document, persona, chat_model, refresh=refresh)
+    return ReaderSummaryOut.model_validate(row)
+
+
+# --- Personas (editable reader lenses) -----------------------------------
+
+
+@app.get("/personas", response_model=list[PersonaOut])
+def list_personas_endpoint(session: SessionDep) -> Sequence[Persona]:
+    """The reader lenses used for summaries (seeded, user-editable)."""
+    return list_personas(session)
+
+
+@app.post("/personas", response_model=PersonaOut, status_code=201)
+def create_persona(body: PersonaCreate, session: SessionDep) -> Persona:
+    key = body.key.strip().lower()
+    if not key or not body.label.strip() or not body.focus.strip():
+        raise HTTPException(status_code=400, detail="key, label and focus are required.")
+    if session.scalar(select(Persona).where(Persona.key == key)):
+        raise HTTPException(status_code=409, detail=f"Persona '{key}' already exists.")
+    position = (session.scalar(func.max(Persona.position)) or 0) + 1
+    persona = Persona(
+        key=key, label=body.label.strip(), focus=body.focus.strip(), position=position
+    )
+    session.add(persona)
+    session.commit()
+    session.refresh(persona)
+    return persona
+
+
+@app.patch("/personas/{persona_id}", response_model=PersonaOut)
+def update_persona(persona_id: int, body: PersonaUpdate, session: SessionDep) -> Persona:
+    persona = session.get(Persona, persona_id)
+    if persona is None:
+        raise HTTPException(status_code=404, detail="Persona not found.")
+    if body.label is not None:
+        persona.label = body.label.strip()
+    if body.focus is not None and body.focus.strip() != persona.focus:
+        persona.focus = body.focus.strip()
+        # The lens changed — drop cached summaries so they regenerate.
+        session.execute(delete(ReaderSummary).where(ReaderSummary.persona == persona.key))
+    session.commit()
+    session.refresh(persona)
+    return persona
+
+
+@app.delete("/personas/{persona_id}", status_code=204)
+def delete_persona(persona_id: int, session: SessionDep) -> None:
+    persona = session.get(Persona, persona_id)
+    if persona is None:
+        raise HTTPException(status_code=404, detail="Persona not found.")
+    session.execute(delete(ReaderSummary).where(ReaderSummary.persona == persona.key))
+    session.delete(persona)
+    session.commit()
 
 
 @app.post("/documents/{document_id}/chat", response_model=ChatAnswerOut)

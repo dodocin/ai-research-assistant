@@ -12,8 +12,12 @@ import {
   askQuestion,
   documentFileUrl,
   getDocument,
+  getSummary,
+  listPersonas,
   type ChatAnswer,
   type DocumentDetail,
+  type Persona,
+  type ReaderSummary,
 } from "@/lib/api";
 
 // The worker was copied to public/ so its version matches pdfjs-dist exactly.
@@ -41,11 +45,21 @@ export function Reader({ documentId }: { documentId: number }) {
   const [pageWidth, setPageWidth] = useState(640);
   // react-pdf needs browser APIs (canvas/DOM), so render it only after mount.
   const [mounted, setMounted] = useState(false);
+  const [summary, setSummary] = useState<ReaderSummary | null>(null);
+  const [summaryPersona, setSummaryPersona] = useState<string | null>(null);
+  const [summaryLoading, setSummaryLoading] = useState(false);
+  const [personas, setPersonas] = useState<Persona[]>([]);
 
   const pdfPaneRef = useRef<HTMLDivElement>(null);
   const fileUrl = useMemo(() => documentFileUrl(documentId), [documentId]);
 
   useEffect(() => setMounted(true), []);
+
+  useEffect(() => {
+    listPersonas()
+      .then(setPersonas)
+      .catch(() => setPersonas([]));
+  }, []);
 
   useEffect(() => {
     getDocument(documentId)
@@ -71,6 +85,24 @@ export function Reader({ documentId }: { documentId: number }) {
       .getElementById(`radar-page-${highlight.page}`)
       ?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [highlight]);
+
+  async function loadSummary(persona: string) {
+    if (summaryPersona === persona) {
+      setSummaryPersona(null);
+      setSummary(null);
+      return;
+    }
+    setSummaryPersona(persona);
+    setSummary(null);
+    setSummaryLoading(true);
+    try {
+      setSummary(await getSummary(documentId, persona));
+    } catch {
+      setSummaryPersona(null);
+    } finally {
+      setSummaryLoading(false);
+    }
+  }
 
   async function send() {
     const q = question.trim();
@@ -178,6 +210,51 @@ export function Reader({ documentId }: { documentId: number }) {
 
         {/* Right: the chat */}
         <div className="flex w-[380px] min-w-[320px] flex-col border-l">
+          {/* Reader-specific summaries */}
+          <div className="flex flex-col gap-2 border-b p-3">
+            <div className="flex items-center gap-1.5">
+              <span className="text-muted-foreground text-xs">Summary for:</span>
+              {personas.map((p) => (
+                <button
+                  key={p.key}
+                  onClick={() => loadSummary(p.key)}
+                  title={p.focus}
+                  className={
+                    summaryPersona === p.key
+                      ? "bg-primary text-primary-foreground rounded px-2 py-0.5 text-xs"
+                      : "bg-muted text-muted-foreground hover:bg-muted/70 rounded px-2 py-0.5 text-xs"
+                  }
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+            {summaryLoading && (
+              <p className="text-muted-foreground text-xs">Summarizing…</p>
+            )}
+            {summary && (
+              <div className="bg-muted/40 max-h-[38vh] overflow-y-auto rounded-md p-2.5 text-sm">
+                <p className="whitespace-pre-wrap">{summary.summary}</p>
+                {summary.citations && summary.citations.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {summary.citations.map((c, j) => (
+                      <button
+                        key={j}
+                        onClick={() =>
+                          setHighlight({ page: c.page_number, span: c.quoted_text })
+                        }
+                        title={c.quoted_text}
+                        className="bg-primary/10 text-primary hover:bg-primary/20 rounded px-1.5 py-0.5 text-xs"
+                      >
+                        p.{c.page_number}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
           <div className="flex-1 space-y-4 overflow-y-auto p-4">
             {turns.length === 0 && (
               <p className="text-muted-foreground text-sm">

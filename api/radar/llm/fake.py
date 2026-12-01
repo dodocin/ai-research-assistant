@@ -58,6 +58,18 @@ class FakeChatModel(ChatModel):
 
         return self._grounded(DECLINE_TEXT, [], True)
 
+    def summarize(self, focus: str, passages: list[Passage]) -> GroundedAnswer:
+        lens = focus[:24]
+        if not passages:
+            return self._grounded(f"[{lens}] No content to summarize.", [], False)
+        first = passages[0]
+        span = first.text.strip()[:80]
+        citation = Citation(
+            page_number=first.page_number, chunk_id=first.chunk_id, quoted_text=span
+        )
+        # The lens text is echoed so tests can tell distinct personas apart.
+        return self._grounded(f"[{lens}] {span}", [citation], False)
+
     def answer_stream(self, question: str, passages: list[Passage]) -> Iterator[StreamEvent]:
         answer = self.answer(question, passages)
         # Emit the text in a couple of chunks to exercise streaming consumers.

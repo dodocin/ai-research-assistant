@@ -8,6 +8,7 @@ Kept free of FastAPI and Typer so both the HTTP endpoint and the CLI can call
 the exact same code path.
 """
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
@@ -21,6 +22,10 @@ from radar.db.models import Document, Page
 from radar.extract.pdf import extract_pdf
 from radar.extract.web import extract_html
 from radar.ingest.storage import compute_hash, store_raw
+from radar.sources import arxiv
+from radar.sources.fetch import fetch_bytes, fetch_text
+
+_ARXIV_ID = re.compile(r"arxiv\.org/(?:abs|pdf)/(\d{4}\.\d{4,5})(?:v\d+)?", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -69,6 +74,38 @@ def ingest_pdf(
     session.commit()
     session.refresh(document)
     return IngestResult(document=document, created=True)
+
+
+def ingest_url(
+    session: Session,
+    url: str,
+    *,
+    fetch_pdf: Callable[[str], bytes] = fetch_bytes,
+    fetch_meta: Callable[[str], str] = fetch_text,
+) -> IngestResult:
+    """Add a single document from any link: arXiv, a direct PDF, or an article.
+
+    arXiv links go straight to the PDF and get their real title/authors from the
+    arXiv API. Other links are content-sniffed: ``%PDF`` → PDF pipeline, else the
+    bytes are treated as HTML and run through the web extractor.
+    """
+    match = _ARXIV_ID.search(url)
+    if match:
+        arxiv_id = match.group(1)
+        result = ingest_pdf(session, fetch_pdf(f"https://arxiv.org/pdf/{arxiv_id}"), source=url)
+        if result.created:
+            title, authors = arxiv.parse_metadata(fetch_meta(arxiv.metadata_url(arxiv_id)))
+            result.document.title = title or result.document.title
+            result.document.authors = authors or result.document.authors
+            session.commit()
+        return result
+
+    data = fetch_pdf(url)
+    if data[:5] == b"%PDF-":
+        return ingest_pdf(session, data, source=url)
+
+    html = data.decode("utf-8", errors="replace")
+    return ingest_web(session, url, fetch_html=lambda _u: html)
 
 
 def ingest_web(

@@ -83,3 +83,7 @@ class ChatModel(ABC):
     @abstractmethod
     def answer_stream(self, question: str, passages: list[Passage]) -> Iterator[StreamEvent]:
         """Stream the answer: ``TextDelta``s as text arrives, then one ``AnswerComplete``."""
+
+    @abstractmethod
+    def summarize(self, focus: str, passages: list[Passage]) -> GroundedAnswer:
+        """Summarize the passages through a reader lens (``focus``), with citations."""

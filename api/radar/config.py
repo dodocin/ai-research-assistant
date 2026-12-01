@@ -55,6 +55,9 @@ class Settings(BaseSettings):
     tag_max_tokens: int = 400
     tag_excerpt_chars: int = 6000  # how much of a document the tagger reads
 
+    # Reader-specific summaries (M6): how much of a document to summarize.
+    summary_excerpt_chars: int = 12000
+
     # The web reader (M4) runs on a different origin, so the browser needs the
     # API to allow it explicitly (CORS). Comma-separated or JSON list in env.
     cors_allow_origins: list[str] = ["http://localhost:3000"]

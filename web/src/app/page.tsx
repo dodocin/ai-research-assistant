@@ -12,7 +12,13 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { deleteDocument, listDocuments, type DocumentSummary } from "@/lib/api";
+import { Button } from "@/components/ui/button";
+import {
+  addDocumentByUrl,
+  deleteDocument,
+  listDocuments,
+  type DocumentSummary,
+} from "@/lib/api";
 
 function sourceLabel(source: string): string {
   try {
@@ -40,6 +46,24 @@ export default function Library() {
   const [since, setSince] = useState("all");
   const [cutoff, setCutoff] = useState<number | null>(null);
   const [showTags, setShowTags] = useState(false);
+  const [addUrl, setAddUrl] = useState("");
+  const [adding, setAdding] = useState(false);
+
+  async function add() {
+    const url = addUrl.trim();
+    if (!url || adding) return;
+    setAdding(true);
+    setError(null);
+    try {
+      const doc = await addDocumentByUrl(url);
+      setAddUrl("");
+      setDocs((xs) => [doc, ...(xs ?? []).filter((d) => d.id !== doc.id)]);
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setAdding(false);
+    }
+  }
 
   function pickWindow(value: string) {
     setSince(value);
@@ -95,6 +119,20 @@ export default function Library() {
       </header>
 
       {error && <p className="text-sm text-red-600">{error}</p>}
+
+      {/* Add a paper by link */}
+      <div className="flex gap-2">
+        <input
+          value={addUrl}
+          onChange={(e) => setAddUrl(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && add()}
+          placeholder="Add a paper: paste an arXiv, PDF, or article link…"
+          className="border-input focus-visible:ring-ring flex-1 rounded-md border bg-transparent px-3 py-2 text-sm outline-none focus-visible:ring-2"
+        />
+        <Button onClick={add} disabled={adding || !addUrl.trim()}>
+          {adding ? "Adding…" : "Add"}
+        </Button>
+      </div>
 
       {/* Filters */}
       {docs && docs.length > 0 && (

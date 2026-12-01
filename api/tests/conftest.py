@@ -29,7 +29,15 @@ from sqlalchemy.pool import StaticPool
 from radar.config import settings
 from radar.db import models  # noqa: F401  (register tables on Base.metadata)
 from radar.db.base import Base
-from radar.db.models import Document, InboxItem, Page, Source
+from radar.db.models import (
+    Document,
+    InboxItem,
+    Page,
+    Persona,
+    ReaderSummary,
+    Source,
+    Trace,
+)
 from radar.db.session import get_session
 from radar.embed import get_embedder
 from radar.embed.fake import FakeEmbedder
@@ -50,6 +58,9 @@ _SQLITE_TABLES = [
     Page.__table__,
     Source.__table__,
     InboxItem.__table__,
+    ReaderSummary.__table__,
+    Persona.__table__,
+    Trace.__table__,
 ]
 
 

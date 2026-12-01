@@ -46,3 +46,13 @@ def build_documents(passages: list[Passage]) -> list[dict[str, Any]]:
 def build_user_content(question: str, passages: list[Passage]) -> list[dict[str, Any]]:
     """Document blocks first (so they're cacheable), then the question."""
     return [*build_documents(passages), {"type": "text", "text": f"Question: {question}"}]
+
+
+# Reader-specific summaries (M6): same grounding/citation rules, different lens.
+# The ``focus`` text comes from the user-editable Persona (see radar/persona.py).
+def summary_system_prompt(focus: str) -> str:
+    return (
+        "You summarize a document for a specific reader using ONLY the provided "
+        "passages. Ground every claim in them and cite. Do not use outside knowledge. "
+        f"{focus} Keep it to 3-6 concrete, specific sentences."
+    )

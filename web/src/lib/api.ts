@@ -61,6 +61,87 @@ export async function deleteDocument(id: number): Promise<void> {
   if (!res.ok) throw new Error(`Remove failed (${res.status})`);
 }
 
+export async function addDocumentByUrl(url: string): Promise<DocumentSummary> {
+  const res = await fetch(`${API_BASE}/documents/by-url`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ url }),
+  });
+  if (!res.ok) {
+    const detail = await res
+      .json()
+      .then((d) => d.detail)
+      .catch(() => null);
+    throw new Error(detail || `Add failed (${res.status})`);
+  }
+  return res.json();
+}
+
+export type ReaderSummary = {
+  persona: string;
+  summary: string;
+  citations: Citation[] | null;
+  created_at: string;
+};
+
+export type Persona = {
+  id: number;
+  key: string;
+  label: string;
+  focus: string;
+  position: number;
+};
+
+export async function listPersonas(): Promise<Persona[]> {
+  const res = await fetch(`${API_BASE}/personas`, { cache: "no-store" });
+  if (!res.ok) throw new Error(`Load personas failed (${res.status})`);
+  return res.json();
+}
+
+export async function createPersona(body: {
+  key: string;
+  label: string;
+  focus: string;
+}): Promise<Persona> {
+  const res = await fetch(`${API_BASE}/personas`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`Create persona failed (${res.status})`);
+  return res.json();
+}
+
+export async function updatePersona(
+  id: number,
+  body: { label?: string; focus?: string },
+): Promise<Persona> {
+  const res = await fetch(`${API_BASE}/personas/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`Update persona failed (${res.status})`);
+  return res.json();
+}
+
+export async function deletePersona(id: number): Promise<void> {
+  const res = await fetch(`${API_BASE}/personas/${id}`, { method: "DELETE" });
+  if (!res.ok) throw new Error(`Delete persona failed (${res.status})`);
+}
+
+export async function getSummary(
+  id: number,
+  persona: string,
+): Promise<ReaderSummary> {
+  const res = await fetch(
+    `${API_BASE}/documents/${id}/summary?persona=${persona}`,
+    { cache: "no-store" },
+  );
+  if (!res.ok) throw new Error(`Summary failed (${res.status})`);
+  return res.json();
+}
+
 export async function askQuestion(
   id: number,
   question: string,

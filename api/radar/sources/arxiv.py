@@ -26,6 +26,21 @@ def query_url(query: str, *, max_results: int = 20) -> str:
     return f"{API_URL}?{urlencode(params)}"
 
 
+def metadata_url(arxiv_id: str) -> str:
+    return f"{API_URL}?{urlencode({'id_list': arxiv_id})}"
+
+
+def parse_metadata(content: str | bytes) -> tuple[str | None, str | None]:
+    """Return (title, authors) for a single-paper arXiv API response."""
+    parsed = feedparser.parse(content)
+    if not parsed.entries:
+        return None, None
+    entry = parsed.entries[0]
+    title = " ".join(entry.get("title", "").split()) or None
+    authors = ", ".join(a.get("name", "") for a in entry.get("authors", [])) or None
+    return title, authors
+
+
 def _entry_date(entry: object) -> date | None:
     parsed = getattr(entry, "published_parsed", None)
     if isinstance(parsed, time.struct_time):

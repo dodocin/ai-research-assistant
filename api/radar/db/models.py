@@ -165,6 +165,40 @@ class InboxItem(Base):
     source: Mapped["Source | None"] = relationship(back_populates="items")
 
 
+class Persona(Base):
+    """A reader lens for summaries (M6), editable by the user. ``focus`` is the
+    instruction that steers the summary; seeded with engineer/pm/executive but
+    fully observable and editable in Settings."""
+
+    __tablename__ = "personas"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    key: Mapped[str] = mapped_column(String(32), unique=True)
+    label: Mapped[str] = mapped_column(String(64))
+    focus: Mapped[str] = mapped_column(Text)
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ReaderSummary(Base):
+    """A persona-specific, grounded summary of a document (M6), cached so we
+    don't pay to regenerate it. Citations are stored as JSON next to the text."""
+
+    __tablename__ = "reader_summaries"
+    __table_args__ = (
+        UniqueConstraint("document_id", "persona", name="uq_reader_summary_doc_persona"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    document_id: Mapped[int] = mapped_column(
+        ForeignKey("documents.id", ondelete="CASCADE"), index=True
+    )
+    persona: Mapped[str] = mapped_column(String(32))  # engineer | pm | executive
+    summary: Mapped[str] = mapped_column(Text)
+    citations: Mapped[list[dict[str, object]] | None] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class Trace(Base):
     """One logged model call: tokens, cost and latency (M3).
 

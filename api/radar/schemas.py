@@ -65,10 +65,50 @@ class ChatRequest(BaseModel):
     question: str
 
 
+class UrlIngestRequest(BaseModel):
+    """Add a single document from a link (arXiv, PDF, or article URL)."""
+
+    url: str
+
+
 class ChatCitationOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     page_number: int
     chunk_id: int
     quoted_text: str
+
+
+class PersonaOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    key: str
+    label: str
+    focus: str
+    position: int
+
+
+class PersonaCreate(BaseModel):
+    key: str
+    label: str
+    focus: str
+
+
+class PersonaUpdate(BaseModel):
+    label: str | None = None
+    focus: str | None = None
+
+
+class ReaderSummaryOut(BaseModel):
+    """A persona-specific grounded summary with its citations."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    persona: str
+    summary: str
+    citations: list[ChatCitationOut] | None
+    created_at: datetime
 
 
 class InboxItemOut(BaseModel):

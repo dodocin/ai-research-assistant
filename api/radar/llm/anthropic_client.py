@@ -22,7 +22,7 @@ from radar.llm.base import (
     Usage,
 )
 from radar.llm.pricing import cost_usd
-from radar.llm.prompt import SYSTEM_PROMPT, build_user_content
+from radar.llm.prompt import SYSTEM_PROMPT, build_user_content, summary_system_prompt
 
 
 class AnthropicChatModel(ChatModel):
@@ -43,11 +43,13 @@ class AnthropicChatModel(ChatModel):
         self._max_tokens = max_tokens
         self._effort = effort
 
-    def _request_kwargs(self, question: str, passages: list[Passage]) -> dict[str, Any]:
+    def _request_kwargs(
+        self, system: str, question: str, passages: list[Passage]
+    ) -> dict[str, Any]:
         return {
             "model": self.model_name,
             "max_tokens": self._max_tokens,
-            "system": SYSTEM_PROMPT,
+            "system": system,
             "output_config": {"effort": self._effort},
             "messages": [{"role": "user", "content": build_user_content(question, passages)}],
         }
@@ -85,15 +87,28 @@ class AnthropicChatModel(ChatModel):
 
     def answer(self, question: str, passages: list[Passage]) -> GroundedAnswer:
         started = time.monotonic()
-        response = self._client.messages.create(**self._request_kwargs(question, passages))
+        kwargs = self._request_kwargs(SYSTEM_PROMPT, question, passages)
+        response = self._client.messages.create(**kwargs)
         latency_ms = int((time.monotonic() - started) * 1000)
         return self._parse(response.content, response.usage, passages, latency_ms)
 
     def answer_stream(self, question: str, passages: list[Passage]) -> Iterator[StreamEvent]:
         started = time.monotonic()
-        with self._client.messages.stream(**self._request_kwargs(question, passages)) as stream:
+        kwargs = self._request_kwargs(SYSTEM_PROMPT, question, passages)
+        with self._client.messages.stream(**kwargs) as stream:
             for text in stream.text_stream:
                 yield TextDelta(text=text)
             final = stream.get_final_message()
         latency_ms = int((time.monotonic() - started) * 1000)
         yield AnswerComplete(answer=self._parse(final.content, final.usage, passages, latency_ms))
+
+    def summarize(self, focus: str, passages: list[Passage]) -> GroundedAnswer:
+        started = time.monotonic()
+        kwargs = self._request_kwargs(
+            summary_system_prompt(focus),
+            "Summarize this document for the specified reader.",
+            passages,
+        )
+        response = self._client.messages.create(**kwargs)
+        latency_ms = int((time.monotonic() - started) * 1000)
+        return self._parse(response.content, response.usage, passages, latency_ms)
