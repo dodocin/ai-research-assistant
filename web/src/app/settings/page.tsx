@@ -18,6 +18,23 @@ import {
   type ThinkSetup,
 } from "@/lib/api";
 import { readGamification, writeGamification } from "@/lib/gamification";
+import {
+  DEFAULT_THEME,
+  readTheme,
+  THEMES,
+  type ThemeId,
+  writeTheme,
+} from "@/lib/theme";
+
+// Representative colors for the picker swatches (the live tokens only exist
+// under the active data-theme, so the preview uses fixed samples).
+const THEME_SWATCH: Record<ThemeId, { bg: string; accent: string; ink: string }> = {
+  workbench: { bg: "#f7f5f0", accent: "#b5792f", ink: "#2b2f3a" },
+  macos: { bg: "#ffffff", accent: "#0a84ff", ink: "#1d1d1f" },
+  obsidian: { bg: "#26242e", accent: "#a78bfa", ink: "#e9e6f2" },
+  retro: { bg: "#efe7d3", accent: "#9c3b1b", ink: "#3a2f22" },
+  pixel: { bg: "#14152a", accent: "#39e6b0", ink: "#e7f6f0" },
+};
 
 export default function Settings() {
   const [personas, setPersonas] = useState<Persona[]>([]);
@@ -29,6 +46,13 @@ export default function Settings() {
   const [game, setGame] = useState(false);
   const [think, setThink] = useState<ThinkSetup | null>(null);
   const [thinkSaved, setThinkSaved] = useState(false);
+  const [theme, setTheme] = useState<ThemeId>(DEFAULT_THEME);
+  useEffect(() => setTheme(readTheme()), []);
+
+  function pickTheme(id: ThemeId) {
+    setTheme(id);
+    writeTheme(id); // applies immediately, app-wide
+  }
 
   function refresh() {
     listPersonas()
@@ -109,6 +133,56 @@ export default function Settings() {
         </div>
         {error && <p className="text-sm text-red-600">{error}</p>}
       </header>
+
+      {/* Design — swap the whole look, applied instantly and remembered */}
+      <Card>
+        <CardContent className="flex flex-col gap-3 pt-4">
+          <div>
+            <p className="text-sm font-medium">Design</p>
+            <p className="text-muted-foreground text-sm">
+              The whole app reskins instantly and remembers your pick. Same
+              layout, different world.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {THEMES.map((t) => {
+              const sw = THEME_SWATCH[t.id];
+              const selected = theme === t.id;
+              return (
+                <button
+                  key={t.id}
+                  onClick={() => pickTheme(t.id)}
+                  className={`flex items-center gap-3 rounded-lg border p-3 text-left transition ${
+                    selected
+                      ? "border-primary ring-primary/40 ring-2"
+                      : "border-input hover:border-primary/50"
+                  }`}
+                >
+                  <span
+                    className="flex size-9 shrink-0 items-center justify-center rounded-md border"
+                    style={{ background: sw.bg, borderColor: sw.ink + "22" }}
+                    aria-hidden
+                  >
+                    <span
+                      className="size-4 rounded-full"
+                      style={{ background: sw.accent }}
+                    />
+                  </span>
+                  <span className="flex flex-col">
+                    <span className="flex items-center gap-2 text-sm font-medium">
+                      {t.label}
+                      {selected && (
+                        <span className="text-primary text-xs">● active</span>
+                      )}
+                    </span>
+                    <span className="text-muted-foreground text-xs">{t.blurb}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Gamification toggle — off by default, visible */}
       <Card>
