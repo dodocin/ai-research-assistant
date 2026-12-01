@@ -129,3 +129,18 @@ def test_thinking_moves_summary(client: TestClient, make_pdf: Callable[[list[str
     summary = client.get("/thinking-moves").json()
     assert summary["total"] >= 1
     assert summary["counts"]["used evidence"] >= 1  # human label, aggregated
+
+
+def test_deep_read_requires_think_and_reflection(
+    client: TestClient, make_pdf: Callable[[list[str]], bytes]
+) -> None:
+    only_think = _doc_id(client, make_pdf, "think only")
+    both = _doc_id(client, make_pdf, "think and reflect")
+
+    client.post(f"/documents/{only_think}/think", json={"mode": "quiz"})
+    client.post(f"/documents/{both}/think", json={"mode": "quiz"})
+    client.put(f"/documents/{both}/reflection", json={"text": "my take"})
+
+    by_id = {d["id"]: d for d in client.get("/documents").json()}
+    assert by_id[both]["deep_read"] is True
+    assert by_id[only_think]["deep_read"] is False  # think but no reflection

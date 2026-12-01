@@ -214,8 +214,16 @@ export default function Library() {
           <Card key={doc.id} className="transition-colors hover:border-foreground/30">
             <CardHeader className="flex flex-row items-start justify-between gap-3">
               <Link href={`/reader/${doc.id}`} className="group flex-1">
-                <CardTitle className="text-base group-hover:underline">
+                <CardTitle className="flex items-center gap-2 text-base group-hover:underline">
                   {doc.title ?? doc.source}
+                  {doc.deep_read && (
+                    <span
+                      title="Deep read — you've thought and reflected on this"
+                      className="bg-primary/10 text-primary rounded-full px-2 py-0.5 text-[10px] font-normal"
+                    >
+                      deep read
+                    </span>
+                  )}
                 </CardTitle>
                 <CardDescription className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
                   <span className="text-foreground/70">{sourceLabel(doc.source)}</span>

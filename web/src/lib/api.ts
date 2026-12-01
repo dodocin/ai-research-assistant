@@ -16,6 +16,7 @@ export type DocumentSummary = {
   created_at: string;
   summary: string | null;
   tags: string[] | null;
+  deep_read: boolean;
 };
 
 export type Citation = {

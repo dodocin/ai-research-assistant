@@ -12,6 +12,7 @@ import {
   updatePersona,
   type Persona,
 } from "@/lib/api";
+import { readGamification, writeGamification } from "@/lib/gamification";
 
 export default function Settings() {
   const [personas, setPersonas] = useState<Persona[]>([]);
@@ -20,6 +21,7 @@ export default function Settings() {
   const [nk, setNk] = useState("");
   const [nl, setNl] = useState("");
   const [nf, setNf] = useState("");
+  const [game, setGame] = useState(false);
 
   function refresh() {
     listPersonas()
@@ -27,6 +29,13 @@ export default function Settings() {
       .catch((e) => setError(String(e)));
   }
   useEffect(refresh, []);
+  useEffect(() => setGame(readGamification()), []);
+
+  function toggleGame() {
+    const next = !game;
+    setGame(next);
+    writeGamification(next);
+  }
 
   function edit(id: number, field: "label" | "focus", value: string) {
     setPersonas((xs) => xs.map((p) => (p.id === id ? { ...p, [field]: value } : p)));
@@ -79,6 +88,23 @@ export default function Settings() {
         </div>
         {error && <p className="text-sm text-red-600">{error}</p>}
       </header>
+
+      {/* Gamification toggle — off by default, visible */}
+      <Card>
+        <CardContent className="flex items-center justify-between gap-3 pt-4">
+          <div>
+            <p className="text-sm font-medium">Gamification</p>
+            <p className="text-muted-foreground text-sm">
+              Off by default. Turn it on to show a deep-reads count, a thinking-
+              moves tally, and points on your Insights page. No badges or
+              streaks — and reading never assumes you want this.
+            </p>
+          </div>
+          <Button variant={game ? "default" : "secondary"} onClick={toggleGame}>
+            {game ? "On" : "Off"}
+          </Button>
+        </CardContent>
+      </Card>
 
       <section className="flex flex-col gap-3">
         {personas.map((p) => (

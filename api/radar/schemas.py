@@ -24,6 +24,7 @@ class DocumentOut(BaseModel):
     created_at: datetime
     summary: str | None
     tags: list[str] | None
+    deep_read: bool = False  # ≥1 Think exchange AND a reflection (M6)
 
 
 class PageOut(BaseModel):

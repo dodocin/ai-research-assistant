@@ -9,11 +9,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   draftReflection,
   getMovesSummary,
+  listDocuments,
   listInsights,
   starReflection,
   type MovesSummary,
   type Reflection,
 } from "@/lib/api";
+import { readGamification } from "@/lib/gamification";
 
 export default function Insights() {
   const [items, setItems] = useState<Reflection[] | null>(null);
@@ -21,6 +23,8 @@ export default function Insights() {
   const [drafts, setDrafts] = useState<Record<number, string>>({});
   const [drafting, setDrafting] = useState<number | null>(null);
   const [moves, setMoves] = useState<MovesSummary | null>(null);
+  const [game, setGame] = useState(false);
+  const [deepReads, setDeepReads] = useState(0);
 
   function refresh() {
     listInsights()
@@ -29,8 +33,12 @@ export default function Insights() {
     getMovesSummary()
       .then(setMoves)
       .catch(() => setMoves(null));
+    listDocuments()
+      .then((docs) => setDeepReads(docs.filter((d) => d.deep_read).length))
+      .catch(() => setDeepReads(0));
   }
   useEffect(refresh, []);
+  useEffect(() => setGame(readGamification()), []);
 
   async function star(id: number) {
     try {
@@ -65,6 +73,22 @@ export default function Insights() {
         </div>
         {error && <p className="text-sm text-red-600">{error}</p>}
       </header>
+
+      {/* Gamification stats — only when the toggle is on (Settings) */}
+      {game && (
+        <div className="flex gap-3">
+          {[
+            ["Deep reads", deepReads],
+            ["Thinking moves", moves?.total ?? 0],
+            ["Points", (moves?.total ?? 0) + deepReads * 5],
+          ].map(([label, n]) => (
+            <div key={label} className="bg-muted/40 flex-1 rounded-md p-3 text-center">
+              <div className="text-2xl font-semibold">{n}</div>
+              <div className="text-muted-foreground text-xs">{label}</div>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Thinking moves — a shape, not a score */}
       {moves && moves.total > 0 && (

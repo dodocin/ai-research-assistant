@@ -170,9 +170,18 @@ def add_document_by_url(
 
 
 @app.get("/documents", response_model=list[DocumentOut])
-def list_documents(session: SessionDep) -> Sequence[Document]:
-    """List ingested documents, newest first."""
-    return session.scalars(select(Document).order_by(Document.created_at.desc())).all()
+def list_documents(session: SessionDep) -> list[DocumentOut]:
+    """List ingested documents, newest first, flagging deep reads."""
+    docs = session.scalars(select(Document).order_by(Document.created_at.desc())).all()
+    reflected = set(session.scalars(select(Reflection.document_id)))
+    thought = set(session.scalars(select(ThinkExchange.document_id)))
+    deep = reflected & thought
+    out: list[DocumentOut] = []
+    for d in docs:
+        row = DocumentOut.model_validate(d)
+        row.deep_read = d.id in deep
+        out.append(row)
+    return out
 
 
 @app.get("/documents/{document_id}", response_model=DocumentDetail)
