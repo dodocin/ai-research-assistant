@@ -29,6 +29,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en"
       data-theme="workbench"
+      // The no-flash script below sets data-theme from localStorage before React
+      // hydrates, so the html attributes intentionally differ from SSR. This
+      // suppresses the (expected) hydration warning for this element only.
+      suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <head>
