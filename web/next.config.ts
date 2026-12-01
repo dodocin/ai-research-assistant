@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // A self-contained server bundle for a small production image (M7 Docker).
+  output: "standalone",
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

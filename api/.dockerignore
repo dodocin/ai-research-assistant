@@ -1,0 +1,16 @@
+# Keep the build context small and never ship local state or secrets.
+.venv
+__pycache__
+**/__pycache__
+*.pyc
+.env
+.env.*
+storage/
+evals/datasets/
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.git
+.gitignore
+Dockerfile
+.dockerignore

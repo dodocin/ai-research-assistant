@@ -1,9 +1,12 @@
-# Local development database: Postgres 16 with the pgvector extension
-# pre-installed. One command — `docker compose up -d` — gives everyone who
-# clones the repo an identical database.
+# Full local stack — one command (`docker compose up --build`) brings up the
+# database, API and web together, the same shape we deploy to Railway:
+#   - db:  Postgres 16 + pgvector
+#   - api: FastAPI (applies migrations on start, serves on :8000)
+#   - web: Next.js (:3000), talking to the API
 #
-# The `pgvector/pgvector` image is stock Postgres with the `vector` extension
-# available; the first Alembic migration (0001) actually enables it.
+# The API key isn't baked in — pass it from your shell for the run that needs
+# chat/think, e.g.  ANTHROPIC_API_KEY=sk-ant-... docker compose up --build
+# (ingestion and search work without it).
 
 services:
   db:
@@ -23,5 +26,35 @@ services:
       timeout: 5s
       retries: 5
 
+  api:
+    build: ./api
+    environment:
+      # 'db' is the service name on the compose network.
+      DATABASE_URL: postgresql+psycopg://radar:radar@db:5432/radar
+      STORAGE_DIR: /app/storage
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      CORS_ALLOW_ORIGINS: '["http://localhost:3000"]'
+      ENVIRONMENT: docker
+    ports:
+      - "8000:8000"
+    volumes:
+      # Raw ingested files survive restarts — mirrors the Railway volume.
+      - radar-storage:/app/storage
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ./web
+      args:
+        # The browser (on the host) reaches the API via the published port.
+        NEXT_PUBLIC_API_BASE: http://localhost:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+
 volumes:
   radar-db-data:
+  radar-storage:
