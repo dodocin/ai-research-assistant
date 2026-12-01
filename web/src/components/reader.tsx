@@ -8,6 +8,7 @@ import "react-pdf/dist/Page/AnnotationLayer.css";
 
 import { Button } from "@/components/ui/button";
 import { TextReader } from "@/components/text-reader";
+import { ThinkPanel } from "@/components/think-panel";
 import {
   askQuestion,
   documentFileUrl,
@@ -54,6 +55,7 @@ export function Reader({ documentId }: { documentId: number }) {
   const [reflection, setReflection] = useState("");
   const [reflectionSaved, setReflectionSaved] = useState(false);
   const [showReflection, setShowReflection] = useState(false);
+  const [tab, setTab] = useState<"chat" | "think">("chat");
 
   const pdfPaneRef = useRef<HTMLDivElement>(null);
   const fileUrl = useMemo(() => documentFileUrl(documentId), [documentId]);
@@ -281,6 +283,32 @@ export function Reader({ documentId }: { documentId: number }) {
             )}
           </div>
 
+          {/* Chat | Think tabs */}
+          <div className="flex gap-1 border-b px-3 py-1.5 text-sm">
+            {(["chat", "think"] as const).map((t) => (
+              <button
+                key={t}
+                onClick={() => setTab(t)}
+                className={
+                  tab === t
+                    ? "bg-muted rounded px-2.5 py-1 font-medium capitalize"
+                    : "text-muted-foreground hover:text-foreground rounded px-2.5 py-1 capitalize"
+                }
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+
+          {tab === "think" && (
+            <ThinkPanel
+              documentId={documentId}
+              onCite={(page) => setHighlight({ page, span: "" })}
+            />
+          )}
+
+          {tab === "chat" && (
+            <>
           <div className="flex-1 space-y-4 overflow-y-auto p-4">
             {turns.length === 0 && (
               <p className="text-muted-foreground text-sm">
@@ -353,6 +381,8 @@ export function Reader({ documentId }: { documentId: number }) {
               Ask
             </Button>
           </div>
+            </>
+          )}
 
           {/* Optional reflection — "What changes for me?" */}
           <div className="border-t p-3">

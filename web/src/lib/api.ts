@@ -142,6 +142,64 @@ export async function getSummary(
   return res.json();
 }
 
+// --- Think modes (M6) -----------------------------------------------------
+
+export type QuizQuestion = {
+  prompt: string;
+  options: string[];
+  difficulty: string;
+};
+
+export type ThinkExchange = {
+  id: number;
+  document_id: number;
+  mode: string;
+  questions: QuizQuestion[];
+};
+
+export type QuizResult = {
+  prompt: string;
+  chosen_index: number;
+  correct_index: number;
+  is_correct: boolean;
+  explanation: string;
+  page: number | null;
+  difficulty: string;
+};
+
+export type QuizGrade = {
+  score: number;
+  total: number;
+  results: QuizResult[];
+};
+
+export async function startThink(
+  id: number,
+  mode: string,
+): Promise<ThinkExchange> {
+  const res = await fetch(`${API_BASE}/documents/${id}/think`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ mode }),
+  });
+  if (!res.ok) throw new Error(`Start ${mode} failed (${res.status})`);
+  return res.json();
+}
+
+export async function gradeQuiz(
+  exchangeId: number,
+  answers: number[],
+  confidences: (string | null)[],
+): Promise<QuizGrade> {
+  const res = await fetch(`${API_BASE}/think/${exchangeId}/grade`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ answers, confidences }),
+  });
+  if (!res.ok) throw new Error(`Grade failed (${res.status})`);
+  return res.json();
+}
+
 export type Reflection = {
   id: number;
   document_id: number;
