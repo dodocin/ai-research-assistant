@@ -58,6 +58,15 @@ def _guidance(extra: str) -> str:
     return f" Additional guidance from the reader (follow it): {extra}" if extra else ""
 
 
+def _moves_from(data: dict[str, Any]) -> list[Move]:
+    """Parse tagged moves from a model reply, keeping only valid, quoted ones."""
+    return [
+        Move(move=m["move"], quote=str(m.get("quote", "")))
+        for m in data.get("moves", [])
+        if isinstance(m, dict) and m.get("move") in MOVES and str(m.get("quote", "")).strip()
+    ]
+
+
 class AnthropicThinkEngine(ThinkEngine):
     def __init__(
         self, api_key: str, model_name: str = "claude-opus-5-5", *, max_tokens: int = 2000
@@ -80,11 +89,7 @@ class AnthropicThinkEngine(ThinkEngine):
         return _parse_json("".join(b.text for b in response.content if b.type == "text"))
 
     def _step(self, data: dict[str, Any], *, done: bool) -> ThinkStep:
-        moves = [
-            Move(move=m["move"], quote=str(m.get("quote", "")))
-            for m in data.get("moves", [])
-            if isinstance(m, dict) and m.get("move") in MOVES and str(m.get("quote", "")).strip()
-        ]
+        moves = _moves_from(data)
         pages = [int(p) for p in data.get("pages", []) if str(p).isdigit()]
         return ThinkStep(
             reply=str(data.get("reply", "")),
@@ -95,6 +100,16 @@ class AnthropicThinkEngine(ThinkEngine):
             strongest=(str(data["strongest"]) if data.get("strongest") else None),
             weakest=(str(data["weakest"]) if data.get("weakest") else None),
         )
+
+    def tag_moves(self, reader_text: str, passages: list[Passage]) -> list[Move]:
+        data = self._json_call(
+            "You tag the thinking moves in a reader's response about a document. "
+            "Use ONLY the passages to judge whether a claim is actually backed by "
+            "evidence. " + _MOVE_RULES + ' Reply with ONLY JSON: {"moves": '
+            '[{"move": str, "quote": str}]}.',
+            f"Reader's response:\n{reader_text}\n\n" + _passages_text(passages),
+        )
+        return _moves_from(data)
 
     def what_if(self, passages: list[Passage], extra: str = "") -> WhatIf:
         data = self._json_call(

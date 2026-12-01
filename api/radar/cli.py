@@ -200,6 +200,46 @@ def chat_eval(
     typer.echo("\nCheckpoint met. ✓")
 
 
+@app.command(name="think-eval")
+def think_eval(
+    min_f1: float = typer.Option(0.8, help="Minimum move-tag F1 to pass."),
+    min_mode_rate: float = typer.Option(0.9, help="Minimum mode pass-rate to pass."),
+) -> None:
+    """Run the M6 Think evals: move-tag accuracy + per-mode grounding/structure."""
+    from radar.db.session import SessionLocal
+    from radar.eval.think_eval import (
+        format_move_report,
+        format_think_report,
+        load_move_cases,
+        load_think_cases,
+        run_move_eval,
+        run_think_eval,
+    )
+    from radar.think import get_think_engine
+
+    engine = get_think_engine()
+
+    passages, move_cases = load_move_cases()
+    move_report = run_move_eval(engine, passages, move_cases)
+    typer.echo("Move-tag eval")
+    typer.echo(format_move_report(move_report))
+
+    with SessionLocal() as session:
+        think_report = run_think_eval(session, engine, load_think_cases())
+    typer.echo("\nMode eval")
+    typer.echo(format_think_report(think_report))
+
+    passed = (
+        move_report.f1 >= min_f1
+        and move_report.all_quoted
+        and think_report.pass_rate >= min_mode_rate
+    )
+    if not passed:
+        typer.echo("\nBelow checkpoint.")
+        raise typer.Exit(code=1)
+    typer.echo("\nCheckpoint met. ✓")
+
+
 @app.command()
 def tag(
     document_id: int | None = typer.Argument(

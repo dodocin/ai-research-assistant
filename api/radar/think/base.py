@@ -105,3 +105,11 @@ class ThinkEngine(ABC):
         round_: int,
     ) -> ThinkStep:
         """Continue the debate (≤3 rounds); the last round names strongest/weakest."""
+
+    @abstractmethod
+    def tag_moves(self, reader_text: str, passages: list[Passage]) -> list[Move]:
+        """Tag the reasoning moves a reader's response shows, each with its quote.
+
+        The same judgement the respond_* methods make, isolated so it can be
+        evaluated on its own (M6 move-tag eval).
+        """

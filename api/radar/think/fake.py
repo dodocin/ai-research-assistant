@@ -32,6 +32,9 @@ class FakeThinkEngine(ThinkEngine):
     def __init__(self) -> None:
         self.model_name = "fake-think"
 
+    def tag_moves(self, reader_text: str, passages: list[Passage]) -> list[Move]:
+        return _tag_moves(reader_text)
+
     def what_if(self, passages: list[Passage], extra: str = "") -> WhatIf:
         return WhatIf(
             assumption="the main claim holds in general",

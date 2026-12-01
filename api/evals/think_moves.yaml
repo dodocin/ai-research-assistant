@@ -1,0 +1,98 @@
+# Move-tag golden set (M6). Each case pairs a reader's words with the thinking
+# moves those words honestly earn — and several earn none (flattery, vague
+# agreement, a bare question). The engine should tag exactly these, quote the
+# reader for each, and invent nothing. Judged by run_move_eval.
+#
+# Moves: used_evidence, spotted_assumption, considered_alternative,
+#        traced_consequence, made_connection, changed_mind.
+
+# A tiny two-page document the reader is responding about.
+passages:
+  - page: 1
+    text: >
+      Retrieval-augmented generation (RAG) grounds a model's answers in retrieved
+      passages, which reduces hallucination. Its quality depends on retrieval: if
+      the retriever misses the relevant passage, the answer suffers. RAG also adds
+      latency from the retrieval step.
+  - page: 2
+    text: >
+      Fine-tuning bakes knowledge into the model's weights. It is expensive to
+      update when facts change, and can cause the model to forget earlier
+      capabilities — catastrophic forgetting.
+
+cases:
+  - id: m01
+    text: >
+      The paper assumes the retriever always finds the right passage, but page 1
+      admits quality "depends on retrieval" — that's a hidden assumption.
+    expect: [spotted_assumption, used_evidence]
+
+  - id: m02
+    text: I came in sure fine-tuning was the better default, but you've changed my mind.
+    expect: [changed_mind]
+
+  - id: m03
+    text: What if, instead of RAG, you cached the retrieved passages — would that cut the latency?
+    expect: [considered_alternative]
+
+  - id: m04
+    text: >
+      If retrieval quality drives accuracy, then a weak retriever makes the whole
+      system unreliable — the errors cascade downstream.
+    expect: [traced_consequence]
+
+  - id: m05
+    text: >
+      This reminds me of caching in databases — RAG's retrieval step is like a
+      cache lookup before the model answers.
+    expect: [made_connection]
+
+  - id: m06
+    text: >
+      The claim holds — page 1 says RAG "reduces hallucination" by grounding
+      answers in retrieved passages.
+    expect: [used_evidence]
+
+  - id: m07
+    text: Great paper, really enjoyed reading it!
+    expect: []
+
+  - id: m08
+    text: Yeah, that makes sense I guess.
+    expect: []
+
+  - id: m09
+    text: >
+      This takes for granted that facts rarely change — but in news they change
+      daily, which the argument never addresses.
+    expect: [spotted_assumption]
+
+  - id: m10
+    text: >
+      If fine-tuning forgets, then you'd have to retrain fully on every update; an
+      alternative would be adapters that isolate the new knowledge.
+    expect: [traced_consequence, considered_alternative]
+
+  - id: m11
+    text: >
+      You're right, I was wrong that latency is negligible — page 1 notes RAG
+      "adds latency from the retrieval step."
+    expect: [changed_mind, used_evidence]
+
+  - id: m12
+    text: >
+      RAG's dependence on retrieval is like a search engine; therefore if the
+      index goes stale, the answers go stale with it.
+    expect: [made_connection, traced_consequence]
+
+  - id: m13
+    text: Page 2 explicitly warns about "catastrophic forgetting," so fine-tuning isn't free.
+    expect: [used_evidence]
+
+  - id: m14
+    text: Couldn't you combine both — fine-tune for style and keep RAG for the facts?
+    expect: [considered_alternative]
+
+  - id: m15
+    text: I don't really understand what catastrophic forgetting means here.
+    expect: []

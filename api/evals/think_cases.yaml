@@ -1,0 +1,83 @@
+# Think mode golden set (M6): 10 cases per mode, run against the eval-library
+# documents (ingest them first — same three papers the chat eval uses).
+# Checked by run_think_eval:
+#   quiz      — 5 well-formed questions, every cited page real (grounding)
+#   what_if   — non-empty assumption + question, reply cites only real pages
+#   push_back — an opener, and a wrap-up naming strongest + weakest
+# `responses` are the reader's turns (1 for what_if; up to 3 for push_back).
+
+quiz:
+  - { id: q01, doc: "context engineering" }
+  - { id: q02, doc: "context engineering" }
+  - { id: q03, doc: "context engineering" }
+  - { id: q04, doc: "Attention Is All You Need" }
+  - { id: q05, doc: "Attention Is All You Need" }
+  - { id: q06, doc: "Attention Is All You Need" }
+  - { id: q07, doc: "Working with AI" }
+  - { id: q08, doc: "Working with AI" }
+  - { id: q09, doc: "Working with AI" }
+  - { id: q10, doc: "context engineering" }
+
+what_if:
+  - id: w01
+    doc: "context engineering"
+    responses: ["If context is finite, then I'd prune low-signal tokens first — page 3 calls it context rot."]
+  - id: w02
+    doc: "context engineering"
+    responses: ["I think compaction would still help, because page 8 says it distills the window."]
+  - id: w03
+    doc: "context engineering"
+    responses: ["An alternative is note-taking to an external store, which page 10 mentions."]
+  - id: w04
+    doc: "Attention Is All You Need"
+    responses: ["Without positional encodings the model couldn't tell order — page 6 adds them for that."]
+  - id: w05
+    doc: "Attention Is All You Need"
+    responses: ["Multiple heads would still help, since page 5 says they attend to different subspaces."]
+  - id: w06
+    doc: "Attention Is All You Need"
+    responses: ["If recurrence blocks parallelism, then dropping it speeds training — page 2's point."]
+  - id: w07
+    doc: "Working with AI"
+    responses: ["If data isn't cleaned first, the agent underperforms — page 24 makes that the bottleneck."]
+  - id: w08
+    doc: "Working with AI"
+    responses: ["Top-down automation would shift power, which page 12 warns about."]
+  - id: w09
+    doc: "Working with AI"
+    responses: ["Adding capacity instead of hiring is the move on page 10, so costs stay flat."]
+  - id: w10
+    doc: "context engineering"
+    responses: ["A right-altitude prompt generalizes better, per page 4 — too rigid and it's brittle."]
+
+push_back:
+  - id: p01
+    doc: "context engineering"
+    responses: ["I hold that more context is better.", "Still, bigger windows help.", "Okay, finite it is."]
+  - id: p02
+    doc: "context engineering"
+    responses: ["Compaction loses nuance.", "But summaries drop detail.", "Fair, it's a trade-off."]
+  - id: p03
+    doc: "context engineering"
+    responses: ["Agents are overhyped.", "Tools add failure modes.", "I'll grant the loop matters."]
+  - id: p04
+    doc: "Attention Is All You Need"
+    responses: ["Attention alone can't beat RNNs.", "Recurrence captures order better.", "Positional encoding answers that."]
+  - id: p05
+    doc: "Attention Is All You Need"
+    responses: ["Multi-head is redundant.", "One head should suffice.", "Subspaces — point taken."]
+  - id: p06
+    doc: "Attention Is All You Need"
+    responses: ["Self-attention is too costly.", "Quadratic in length is bad.", "For short sequences it wins, agreed."]
+  - id: p07
+    doc: "Working with AI"
+    responses: ["AI adoption is overstated.", "Few firms see real value.", "Bottlenecks explain that, fine."]
+  - id: p08
+    doc: "Working with AI"
+    responses: ["Automation always cuts jobs.", "Workers lose out.", "Top-down vs bottom-up — I see the nuance."]
+  - id: p09
+    doc: "Working with AI"
+    responses: ["Data work is a side issue.", "Cleaning is minor.", "Okay, it's the real bottleneck."]
+  - id: p10
+    doc: "context engineering"
+    responses: ["Memory is just a cache.", "It's nothing new.", "Durable facts across windows — that's the difference."]
